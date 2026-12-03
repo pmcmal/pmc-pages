@@ -146,7 +146,7 @@ function addIconImport(source: string, icon: string): string {
 
 function addProjectMetaEntry(
   source: string,
-  entry: { key: string; path: string; icon: string; accent: string; category: string },
+  entry: { key: string; path: string; icon: string; accent: string; bar: string; category: string },
 ): string {
   const arrayRegex = /(const projectsMeta: ProjectMeta\[\] = \[)([\s\S]*?)(\n\];)/;
   const match = source.match(arrayRegex);
@@ -154,7 +154,7 @@ function addProjectMetaEntry(
   if (new RegExp(`key:\\s*"${escapeForRegex(entry.key)}"`).test(match[2])) {
     throw new Error(`"${entry.key}" jest juz w projectsMeta - chyba zostal juz wczesniej przeniesiony`);
   }
-  const newLine = `\n  { key: "${entry.key}", path: "${entry.path}", icon: ${entry.icon}, accent: "${entry.accent}", category: "${entry.category}" },`;
+  const newLine = `\n  { key: "${entry.key}", path: "${entry.path}", icon: ${entry.icon}, accent: "${entry.accent}", bar: "${entry.bar}", category: "${entry.category}" },`;
   return source.replace(arrayRegex, `$1$2${newLine}$3`);
 }
 
@@ -305,6 +305,7 @@ serve(async (req) => {
     const { key, sandboxKey, path, icon, color, category, titlePl, descriptionPl, titleEn, descriptionEn } =
       body as PromoteBody;
     const accent = `text-${color}-500 bg-${color}-500/10`;
+    const bar = `bg-${color}-500`;
 
     const githubToken = Deno.env.get("GITHUB_PAT");
     if (!githubToken) throw new Error("GITHUB_PAT is not set in environment variables.");
@@ -327,7 +328,7 @@ serve(async (req) => {
     ]);
 
     let newIndex = addIconImport(indexFile.content, icon);
-    newIndex = addProjectMetaEntry(newIndex, { key, path, icon, accent, category });
+    newIndex = addProjectMetaEntry(newIndex, { key, path, icon, accent, bar, category });
 
     const newI18n = insertProjectTranslations(i18nFile.content, key, titlePl, descriptionPl, titleEn, descriptionEn);
 

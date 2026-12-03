@@ -77,7 +77,7 @@ const projectsMeta: ProjectMeta[] = [
   { key: "lyricsFinder", path: "/lyrics-finder", icon: Music, accent: "text-fuchsia-500 bg-fuchsia-500/10", bar: "bg-fuchsia-500", category: "other" },
   { key: "cvGenerator", path: "/cv-generator", icon: FileText, accent: "text-indigo-500 bg-indigo-500/10", bar: "bg-indigo-500", category: "other" },
   { key: "tunel", path: "/tunel", icon: Gamepad2, accent: "text-green-500 bg-green-500/10", bar: "bg-green-500", category: "other" },
-  { key: "kalendarzCytatow", path: "/kalendarz-cytatow", icon: Calendar, accent: "text-rose-500 bg-rose-500/10", category: "ai" },
+  { key: "kalendarzCytatow", path: "/kalendarz-cytatow", icon: Calendar, accent: "text-rose-500 bg-rose-500/10", bar: "bg-rose-500", category: "ai" },
 ];
 
 const MAGNIFY_RADIUS = 220;
@@ -110,7 +110,7 @@ const ProjectGrid = ({
 
   return (
     <div
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
       onMouseMove={(e) => setMousePos({ x: e.clientX, y: e.clientY })}
       onMouseLeave={() => setMousePos(null)}
     >
@@ -192,7 +192,7 @@ const Index = () => {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
       <SiteControls />
 
-      <div className="container mx-auto max-w-5xl px-4 py-16">
+      <div className="container mx-auto max-w-5xl xl:max-w-7xl px-4 py-16">
         <header className="flex flex-col items-center text-center mb-14">
           <PMCLogo />
           <h1 className="font-display text-xl sm:text-2xl font-semibold mt-5 tracking-tight">{t("index.name")}</h1>

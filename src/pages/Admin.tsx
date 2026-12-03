@@ -49,6 +49,33 @@ const slugify = (title: string) =>
 // "lyrics-finder" -> "lyricsFinder" - projectsMeta/i18n uzywaja camelCase, sandbox-apps.ts kebab-case
 const kebabToCamel = (slug: string) => slug.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
 
+const DeleteSandboxApp = ({ app, onDeleted }: { app: SandboxApp; onDeleted: (key: string) => void }) => {
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    if (!confirm(`Usunąć "${app.title}" z piaskownicy? Podstrona nadal będzie dostępna pod ${app.path}, ale zniknie z listy.`)) return;
+    setIsDeleting(true);
+    try {
+      const { error } = await supabase.functions.invoke("delete-sandbox-app", {
+        body: { key: app.key, title: app.title },
+      });
+      if (error) throw error;
+      toast.success(`"${app.title}" usunięto z piaskownicy`);
+      onDeleted(app.key);
+    } catch (e) {
+      toast.error(`Błąd: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  return (
+    <Button variant="destructive" size="sm" onClick={handleDelete} disabled={isDeleting}>
+      {isDeleting ? "Usuwanie..." : "Usuń"}
+    </Button>
+  );
+};
+
 const PromoteSandboxApp = ({ app, onPromoted }: { app: SandboxApp; onPromoted: (key: string) => void }) => {
   const [open, setOpen] = useState(false);
   // Ikona i kolor sa proponowane od razu po otwarciu, na podstawie klucza,
@@ -597,10 +624,16 @@ const Editor = ({ session }: { session: Session }) => {
                     <div className="text-sm text-gray-500 dark:text-gray-400">{app.description}</div>
                     <div className="text-xs text-amber-700 dark:text-amber-400 mt-1">{app.path} ↗</div>
                   </a>
-                  <PromoteSandboxApp
-                    app={app}
-                    onPromoted={(key) => setSandbox((prev) => prev.filter((a) => a.key !== key))}
-                  />
+                  <div className="flex gap-2 mt-2">
+                    <PromoteSandboxApp
+                      app={app}
+                      onPromoted={(key) => setSandbox((prev) => prev.filter((a) => a.key !== key))}
+                    />
+                    <DeleteSandboxApp
+                      app={app}
+                      onDeleted={(key) => setSandbox((prev) => prev.filter((a) => a.key !== key))}
+                    />
+                  </div>
                 </div>
               ))}
             </div>
