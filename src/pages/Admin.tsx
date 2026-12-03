@@ -810,6 +810,16 @@ const Editor = ({ session }: { session: Session }) => {
               >
                 Zapisz jako szkic
               </Button>
+              {isEditing && form.draft && (
+                <Button
+                  variant="destructive"
+                  onClick={() => handleDelete(form.slug)}
+                  disabled={deletingSlug === form.slug}
+                  className="sm:w-48"
+                >
+                  {deletingSlug === form.slug ? "Usuwanie..." : "Odrzuć szkic"}
+                </Button>
+              )}
             </div>
           </div>
 
