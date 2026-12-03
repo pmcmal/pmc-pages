@@ -18,6 +18,7 @@ import {
   Music,
   FileText,
   Gamepad2,
+  Calendar,
 } from "lucide-react";
 import { SiteControls } from "@/components/SiteControls";
 import { PMCLogo } from "@/components/PMCLogo";
@@ -76,6 +77,7 @@ const projectsMeta: ProjectMeta[] = [
   { key: "lyricsFinder", path: "/lyrics-finder", icon: Music, accent: "text-fuchsia-500 bg-fuchsia-500/10", bar: "bg-fuchsia-500", category: "other" },
   { key: "cvGenerator", path: "/cv-generator", icon: FileText, accent: "text-indigo-500 bg-indigo-500/10", bar: "bg-indigo-500", category: "other" },
   { key: "tunel", path: "/tunel", icon: Gamepad2, accent: "text-green-500 bg-green-500/10", bar: "bg-green-500", category: "other" },
+  { key: "kalendarzCytatow", path: "/kalendarz-cytatow", icon: Calendar, accent: "text-rose-500 bg-rose-500/10", category: "ai" },
 ];
 
 const MAGNIFY_RADIUS = 220;

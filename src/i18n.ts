@@ -32,6 +32,7 @@ const resources = {
         lyricsFinder: { title: "Wyszukiwarka Tekstów Piosenek", description: "Sprawdź tekst piosenki w klimacie retro Winamp (lyrics.ovh, darmowe API)." },
         cvGenerator: { title: "Generator CV", description: "Prosty i schludny kreator CV z podglądem na żywo, zapisem w przeglądarce i eksportem do PDF." },
         tunel: { title: "Tunel", description: "Gra 3D: lec przez bramki i zbieraj krysztaly. Sterowanie dotykiem albo WSAD." },
+        kalendarzCytatow: { title: "Kalendarz cytatow", description: "Cytaty z polskiej literatury dobrane przez AI, jeden na kazdy dzien miesiaca." },
       },
       footer: {
         createdBy: "Stworzył Paweł Malec ®",
@@ -81,6 +82,7 @@ const resources = {
         lyricsFinder: { title: "Lyrics Search", description: "Check out the lyrics in a retro Winamp style (lyrics.ovh, free API)" },
         cvGenerator: { title: "CV Generator", description: "A simple and clean CV builder with live preview, browser storage, and PDF export." },
         tunel: { title: "Tunnel", description: "3D game: fly through gates and collect crystals. Touch or WASD control." },
+        kalendarzCytatow: { title: "Quote Calendar", description: "Quotes from Polish literature added by AI, one for each day of the month." },
       },
       footer: {
         createdBy: "Built by Paweł Malec ®",
