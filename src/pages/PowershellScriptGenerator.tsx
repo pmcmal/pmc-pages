@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { streamEdgeFunction } from "@/lib/ai-stream";
 import { parseScriptResponse, previewScript } from "@/lib/ai-text";
+import { AiOutput } from "@/components/AiOutput";
 import { ScripterLogo } from "@/components/ScripterLogo";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
@@ -112,7 +113,7 @@ const PowershellScriptGenerator = () => {
             </Button>
           </div>
 
-          {generatedScript && (
+          {(isLoading || generatedScript) && (
             <div className="grid w-full gap-2">
               {explanationText && (
                 <div className="mb-4 p-3 bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-700 rounded-md text-sm text-yellow-800 dark:text-yellow-200 whitespace-pre-wrap">
@@ -120,23 +121,19 @@ const PowershellScriptGenerator = () => {
                   {explanationText}
                 </div>
               )}
-              <Label htmlFor="generated-script">Wygenerowany Skrypt PowerShell:</Label>
+              <Label>Wygenerowany Skrypt PowerShell:</Label>
               <div className="relative">
-                <Textarea
-                  id="generated-script"
-                  value={generatedScript}
-                  readOnly
-                  rows={10}
-                  className="font-mono bg-gray-50 dark:bg-gray-900"
-                />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="absolute top-2 right-2"
-                  onClick={handleCopyScript}
-                >
-                  Kopiuj
-                </Button>
+                <AiOutput text={generatedScript} isLoading={isLoading} mono />
+                {generatedScript && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="absolute top-2 right-2"
+                    onClick={handleCopyScript}
+                  >
+                    Kopiuj
+                  </Button>
+                )}
               </div>
             </div>
           )}

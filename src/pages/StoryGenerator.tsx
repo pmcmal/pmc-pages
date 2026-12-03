@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { streamEdgeFunction } from "@/lib/ai-stream";
 import { DISCLAIMERS } from "@/lib/ai-text";
+import { AiOutput } from "@/components/AiOutput";
 import { StorytellerLogo } from "@/components/StorytellerLogo";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
@@ -133,18 +134,10 @@ const StoryGenerator = () => {
             {isLoading ? "Generowanie opowiadania..." : "Generuj Opowiadanie"}
           </Button>
 
-          {generatedStory && (
+          {(isLoading || generatedStory) && (
             <div className="grid w-full gap-2">
-              <Label htmlFor="generated-story">Wygenerowane Opowiadanie:</Label>
-              <div className="relative">
-                <Textarea
-                  id="generated-story"
-                  value={generatedStory}
-                  readOnly
-                  rows={15}
-                  className="bg-gray-50 dark:bg-gray-900 leading-relaxed text-[15px]"
-                />
-              </div>
+              <Label>Wygenerowane Opowiadanie:</Label>
+              <AiOutput text={generatedStory} isLoading={isLoading} />
               {disclaimer && (
                 <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-700 rounded-md text-sm text-blue-800 dark:text-blue-200 whitespace-pre-wrap">
                   <Label className="font-semibold mb-1 block">Ważne:</Label>

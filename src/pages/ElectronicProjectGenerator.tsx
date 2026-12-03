@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { streamEdgeFunction } from "@/lib/ai-stream";
 import { DISCLAIMERS, extractCodeFence, splitSections, toList } from "@/lib/ai-text";
+import { AiOutput } from "@/components/AiOutput";
 import { CircuitLogo } from "@/components/CircuitLogo";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
@@ -114,18 +115,10 @@ const ElectronicProjectGenerator = () => {
             </Button>
           </div>
 
-          {generatedProject && (
+          {(isLoading || generatedProject) && (
             <div className="grid w-full gap-2">
-              <Label htmlFor="generated-project">Wygenerowany Pomysł na Projekt:</Label>
-              <div className="relative">
-                <Textarea
-                  id="generated-project"
-                  value={generatedProject}
-                  readOnly
-                  rows={10}
-                  className="font-mono bg-gray-50 dark:bg-gray-900"
-                />
-              </div>
+              <Label>Wygenerowany Pomysł na Projekt:</Label>
+              <AiOutput text={generatedProject} isLoading={isLoading} />
 
               {componentsNeeded.length > 0 && (
                 <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-700 rounded-md text-sm text-blue-800 dark:text-blue-200 whitespace-pre-wrap">

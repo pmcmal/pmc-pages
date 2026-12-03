@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { streamEdgeFunction } from "@/lib/ai-stream";
 import { splitSections } from "@/lib/ai-text";
+import { AiOutput } from "@/components/AiOutput";
 import { ChefLogo } from "@/components/ChefLogo";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
@@ -107,18 +108,10 @@ const RecipeGenerator = () => {
             </Button>
           </div>
 
-          {generatedRecipe && (
+          {(isLoading || generatedRecipe) && (
             <div className="grid w-full gap-2">
-              <Label htmlFor="generated-recipe">Wygenerowany Przepis:</Label>
-              <div className="relative">
-                <Textarea
-                  id="generated-recipe"
-                  value={generatedRecipe}
-                  readOnly
-                  rows={15}
-                  className="bg-gray-50 dark:bg-gray-900 leading-relaxed text-[15px]"
-                />
-              </div>
+              <Label>Wygenerowany Przepis:</Label>
+              <AiOutput text={generatedRecipe} isLoading={isLoading} />
 
               {conversionTable && (
                 <div className="mt-4 p-4 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-700 rounded-md text-sm text-green-800 dark:text-green-200">

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { streamEdgeFunction } from "@/lib/ai-stream";
 import { DISCLAIMERS } from "@/lib/ai-text";
+import { AiOutput } from "@/components/AiOutput";
 import { PhilosopherLogo } from "@/components/PhilosopherLogo";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
@@ -100,18 +101,10 @@ const PhilosopherCoach = () => {
             </Button>
           </div>
 
-          {advice && (
+          {(isLoading || advice) && (
             <div className="grid w-full gap-2">
-              <Label htmlFor="advice">Porada od Filozofa/Coacha:</Label>
-              <div className="relative">
-                <Textarea
-                  id="advice"
-                  value={advice}
-                  readOnly
-                  rows={10}
-                  className="bg-gray-50 dark:bg-gray-900 leading-relaxed text-[15px]"
-                />
-              </div>
+              <Label>Porada od Filozofa/Coacha:</Label>
+              <AiOutput text={advice} isLoading={isLoading} />
               {disclaimer && (
                 <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-700 rounded-md text-sm text-blue-800 dark:text-blue-200 whitespace-pre-wrap">
                   <Label className="font-semibold mb-1 block">Ważne:</Label>

@@ -50,6 +50,7 @@ interface ProjectMeta {
   path: string;
   icon: ElementType;
   accent: string;
+  bar: string;
   category: "ai" | "other";
 }
 
@@ -59,21 +60,22 @@ interface ProjectCard {
   path: string;
   icon: ElementType;
   accent: string;
+  bar: string;
   category: "ai" | "other";
 }
 
 const projectsMeta: ProjectMeta[] = [
-  { key: "powershell", path: "/powershell-generator", icon: Terminal, accent: "text-sky-500 bg-sky-500/10", category: "ai" },
-  { key: "philosopher", path: "/philosopher-coach", icon: Brain, accent: "text-violet-500 bg-violet-500/10", category: "ai" },
-  { key: "recipe", path: "/recipe-generator", icon: ChefHat, accent: "text-orange-500 bg-orange-500/10", category: "ai" },
-  { key: "story", path: "/story-generator", icon: BookOpen, accent: "text-pink-500 bg-pink-500/10", category: "ai" },
-  { key: "electronics", path: "/electronic-project-generator", icon: CircuitBoard, accent: "text-emerald-500 bg-emerald-500/10", category: "ai" },
-  { key: "aiCourse", path: "/short-ai-course", icon: GraduationCap, accent: "text-indigo-500 bg-indigo-500/10", category: "other" },
-  { key: "weather", path: "/weather-forecast-ai", icon: CloudSun, accent: "text-purple-500 bg-purple-500/10", category: "other" },
-  { key: "store", path: "/portfolio-store", icon: ShoppingCart, accent: "text-lime-500 bg-lime-500/10", category: "other" },
-  { key: "lyricsFinder", path: "/lyrics-finder", icon: Music, accent: "text-fuchsia-500 bg-fuchsia-500/10", category: "other" },
-  { key: "cvGenerator", path: "/cv-generator", icon: FileText, accent: "text-indigo-500 bg-indigo-500/10", category: "other" },
-  { key: "tunel", path: "/tunel", icon: Gamepad2, accent: "text-green-500 bg-green-500/10", category: "other" },
+  { key: "powershell", path: "/powershell-generator", icon: Terminal, accent: "text-sky-500 bg-sky-500/10", bar: "bg-sky-500", category: "ai" },
+  { key: "philosopher", path: "/philosopher-coach", icon: Brain, accent: "text-violet-500 bg-violet-500/10", bar: "bg-violet-500", category: "ai" },
+  { key: "recipe", path: "/recipe-generator", icon: ChefHat, accent: "text-orange-500 bg-orange-500/10", bar: "bg-orange-500", category: "ai" },
+  { key: "story", path: "/story-generator", icon: BookOpen, accent: "text-pink-500 bg-pink-500/10", bar: "bg-pink-500", category: "ai" },
+  { key: "electronics", path: "/electronic-project-generator", icon: CircuitBoard, accent: "text-emerald-500 bg-emerald-500/10", bar: "bg-emerald-500", category: "ai" },
+  { key: "aiCourse", path: "/short-ai-course", icon: GraduationCap, accent: "text-indigo-500 bg-indigo-500/10", bar: "bg-indigo-500", category: "other" },
+  { key: "weather", path: "/weather-forecast-ai", icon: CloudSun, accent: "text-purple-500 bg-purple-500/10", bar: "bg-purple-500", category: "other" },
+  { key: "store", path: "/portfolio-store", icon: ShoppingCart, accent: "text-lime-500 bg-lime-500/10", bar: "bg-lime-500", category: "other" },
+  { key: "lyricsFinder", path: "/lyrics-finder", icon: Music, accent: "text-fuchsia-500 bg-fuchsia-500/10", bar: "bg-fuchsia-500", category: "other" },
+  { key: "cvGenerator", path: "/cv-generator", icon: FileText, accent: "text-indigo-500 bg-indigo-500/10", bar: "bg-indigo-500", category: "other" },
+  { key: "tunel", path: "/tunel", icon: Gamepad2, accent: "text-green-500 bg-green-500/10", bar: "bg-green-500", category: "other" },
 ];
 
 const MAGNIFY_RADIUS = 220;
@@ -120,29 +122,30 @@ const ProjectGrid = ({
             }}
             to={project.path}
             style={{ transform: `scale(${getScale(project.path)})`, transition: "transform 150ms ease-out" }}
-            className="group flex flex-col p-5 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-gray-300 dark:hover:border-gray-700 hover:shadow-md will-change-transform"
+            className="group flex flex-col rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-gray-300 dark:hover:border-gray-700 hover:shadow-md will-change-transform overflow-hidden"
           >
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center mb-4 ${project.accent}`}>
-              <Icon className="w-5 h-5" />
-            </div>
-            <h2 className="font-semibold mb-1">{project.title}</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 flex-grow">{project.description}</p>
-            {/* Zywy pasek: dane uzytkownika wyrozniamy akcentem, przyklady
-                zostaja szare, zeby nie udawaly czegos, czym nie sa. */}
-            {live[project.key] && (
-              <span
-                className={`mt-3 text-xs truncate ${
-                  live[project.key]!.kind === "data"
-                    ? "text-primary font-medium"
-                    : "text-gray-400 dark:text-gray-500 italic"
-                }`}
-              >
-                {live[project.key]!.text}
+            <div className={`h-1 ${project.bar}`} />
+            <div className="flex flex-col flex-grow p-5">
+              <div className={`w-10 h-10 rounded-lg flex items-center justify-center mb-4 ${project.accent}`}>
+                <Icon className="w-5 h-5" />
+              </div>
+              <h2 className="font-semibold mb-1">{project.title}</h2>
+              <p className="text-sm text-gray-500 dark:text-gray-400 flex-grow">{project.description}</p>
+              {live[project.key] && (
+                <span
+                  className={`mt-3 text-xs truncate ${
+                    live[project.key]!.kind === "data"
+                      ? "text-primary font-medium"
+                      : "text-gray-400 dark:text-gray-500 italic"
+                  }`}
+                >
+                  {live[project.key]!.text}
+                </span>
+              )}
+              <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-gray-400 dark:text-gray-500 group-hover:text-gray-900 dark:group-hover:text-gray-100 transition-colors">
+                {openLabel} <ArrowRight className="w-3.5 h-3.5" />
               </span>
-            )}
-            <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-gray-400 dark:text-gray-500 group-hover:text-gray-900 dark:group-hover:text-gray-100 transition-colors">
-              {openLabel} <ArrowRight className="w-3.5 h-3.5" />
-            </span>
+            </div>
           </Link>
         );
       })}
@@ -190,7 +193,7 @@ const Index = () => {
       <div className="container mx-auto max-w-5xl px-4 py-16">
         <header className="flex flex-col items-center text-center mb-14">
           <PMCLogo />
-          <h1 className="text-xl sm:text-2xl font-semibold mt-5 tracking-tight">{t("index.name")}</h1>
+          <h1 className="font-display text-xl sm:text-2xl font-semibold mt-5 tracking-tight">{t("index.name")}</h1>
           <p className="text-gray-500 dark:text-gray-400 mt-2 max-w-xl">{t("index.subtitle")}</p>
         </header>
 
