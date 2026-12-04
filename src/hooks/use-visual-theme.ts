@@ -3,7 +3,7 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 const STORAGE_KEY = "visual-theme";
 type VisualTheme = "default" | "y2k";
 
-let current: VisualTheme = "default";
+let current: VisualTheme = "y2k";
 const listeners = new Set<() => void>();
 
 function notify() {
@@ -19,8 +19,9 @@ function apply(t: VisualTheme) {
 
 try {
   const stored = localStorage.getItem(STORAGE_KEY) as VisualTheme | null;
-  if (stored === "y2k") {
-    current = "y2k";
+  if (stored === "default") {
+    current = "default";
+  } else {
     document.documentElement.classList.add("y2k");
   }
 } catch { /* storage unavailable */ }
