@@ -159,10 +159,10 @@ const PortfolioStore = () => {
     const renderCartItems = () => {
         if (cart.length === 0) {
             return (
-                <div className="text-center text-green-800 py-10 select-none">
-                    <p className="mb-2 font-bold text-4xl opacity-20">∅</p>
-                    <p className="mb-2">/// EMPTY BUFFER ///</p>
-                    <p className="text-xs">Select compounds to proceed</p>
+                <div className="text-center text-gray-400 dark:text-gray-600 py-10 select-none">
+                    <ShoppingCart className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                    <p className="font-medium text-gray-500 dark:text-gray-400">Koszyk jest pusty</p>
+                    <p className="text-xs mt-1">Dodaj usługi z listy powyżej.</p>
                 </div>
             );
         }
