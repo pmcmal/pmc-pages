@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronsUpDown } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import ReactMarkdown from "react-markdown";
@@ -362,6 +362,145 @@ const PromoteSandboxApp = ({ app, onPromoted }: { app: SandboxApp; onPromoted: (
   );
 };
 
+// ── Galeria ──
+
+async function compressImage(file: File, maxPx = 2000, quality = 0.9): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const src = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(src);
+      let { width, height } = img;
+      if (width > maxPx || height > maxPx) {
+        if (width > height) { height = Math.round(height * maxPx / width); width = maxPx; }
+        else { width = Math.round(width * maxPx / height); height = maxPx; }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) { reject(new Error("Canvas unavailable")); return; }
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))),
+        "image/jpeg",
+        quality,
+      );
+    };
+    img.onerror = () => { URL.revokeObjectURL(src); reject(new Error("Image load failed")); };
+    img.src = src;
+  });
+}
+
+interface GalleryFile { name: string; url: string; }
+
+const GalleryManager = () => {
+  const [files, setFiles] = useState<GalleryFile[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+
+  const loadFiles = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.storage
+        .from("gallery")
+        .list("", { limit: 300, sortBy: { column: "created_at", order: "desc" } });
+      if (error) throw error;
+      setFiles(
+        (data ?? [])
+          .filter((f) => !f.name.startsWith(".") && f.name !== ".emptyFolderPlaceholder")
+          .map((f) => ({
+            name: f.name,
+            url: supabase.storage.from("gallery").getPublicUrl(f.name).data.publicUrl,
+          })),
+      );
+    } catch (e) {
+      toast.error(`Błąd galerii: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void loadFiles(); }, []);
+
+  const handleUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (!selected.length) return;
+    setUploading(true);
+    let ok = 0;
+    for (const file of selected) {
+      try {
+        const blob = await compressImage(file);
+        const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+        const { error } = await supabase.storage.from("gallery").upload(path, blob, { contentType: "image/jpeg" });
+        if (error) throw error;
+        ok++;
+      } catch (e2) {
+        toast.error(`Błąd (${file.name}): ${e2 instanceof Error ? e2.message : String(e2)}`);
+      }
+    }
+    setUploading(false);
+    if (ok > 0) { toast.success(`${ok} zdjęcie(ia) wgrane.`); await loadFiles(); }
+  };
+
+  const handleDelete = async (name: string) => {
+    if (!confirm(`Usunąć ${name}?`)) return;
+    setDeleting(name);
+    try {
+      const { error } = await supabase.storage.from("gallery").remove([name]);
+      if (error) throw error;
+      setFiles((prev) => prev.filter((f) => f.name !== name));
+      toast.success("Usunięto.");
+    } catch (e) {
+      toast.error(`Błąd: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setDeleting(null);
+    }
+  };
+
+  return (
+    <div className="mb-8 p-5 rounded-xl border border-purple-300 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/30">
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="font-semibold">🖼️ Galeria ({files.length})</h2>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-purple-700 dark:text-purple-400">Auto-kompresja do 2000px JPEG</span>
+          <input ref={galleryInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleUpload} />
+          <Button size="sm" onClick={() => galleryInputRef.current?.click()} disabled={uploading}>
+            {uploading ? "Wgrywanie..." : "+ Dodaj zdjęcia"}
+          </Button>
+        </div>
+      </div>
+      {loading ? (
+        <p className="text-sm text-gray-400">Ładowanie...</p>
+      ) : files.length === 0 ? (
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          Brak zdjęć. Upewnij się, że bucket „gallery" istnieje w Supabase Storage (publiczny), potem dodaj pierwsze zdjęcia.
+        </p>
+      ) : (
+        <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-8 gap-2">
+          {files.map((f) => (
+            <div key={f.name} className="relative group aspect-square rounded-lg overflow-hidden bg-gray-200 dark:bg-gray-800">
+              <img src={f.url} alt={f.name} className="w-full h-full object-cover" loading="lazy" />
+              <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <button
+                  onClick={() => void handleDelete(f.name)}
+                  disabled={deleting === f.name}
+                  className="text-white text-xs bg-red-600 hover:bg-red-700 px-2 py-1 rounded transition-colors"
+                >
+                  {deleting === f.name ? "..." : "Usuń"}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const IDLE_LOGOUT_MS = 10 * 60 * 1000;
 const IDLE_CHECK_INTERVAL_MS = 15 * 1000;
 
@@ -639,6 +778,8 @@ const Editor = ({ session }: { session: Session }) => {
             </div>
           </div>
         )}
+
+        <GalleryManager />
 
         {drafts.length > 0 && (
           <div className="mb-8 p-5 rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/30">
