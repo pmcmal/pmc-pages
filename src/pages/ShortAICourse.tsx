@@ -231,7 +231,7 @@ const ShortAICourse = () => {
     const correctCount = quizState.correctAnswers.filter(answer => answer === true).length;
 
     return (
-        <div className="bg-slate-900 text-slate-100 antialiased selection:bg-indigo-500 selection:text-white">
+        <div className="bg-slate-900 text-slate-100 antialiased selection:bg-indigo-500 selection:text-white overflow-x-hidden">
             {/* Navigation */}
             <nav className="fixed w-full z-50 bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
                 <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
@@ -262,7 +262,7 @@ const ShortAICourse = () => {
                 <p className="text-xl text-slate-400 max-w-2xl mx-auto mb-10">
                     Darmowy, interaktywny przewodnik od podstaw do praktyki. Naucz się pisać prompty, generować treści i używać narzędzi AI.
                 </p>
-                <div className="flex justify-center gap-4">
+                <div className="flex flex-wrap justify-center gap-4">
                     <Button onClick={() => scrollToSection('teoria')} className="bg-white text-slate-900 px-8 py-4 rounded-full font-bold hover:bg-slate-200 transition flex items-center gap-2">
                         <BookOpen className="w-5 h-5" /> Rozpocznij Kurs
                     </Button>
@@ -489,9 +489,9 @@ const ShortAICourse = () => {
                             <Button 
                                 onClick={finishQuiz} 
                                 disabled={!allQuestionsCorrect}
-                                className={`px-8 py-3 rounded-full font-bold transition-all shadow-lg ${
-                                    allQuestionsCorrect 
-                                        ? 'bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-indigo-500/20 animate-pulse' 
+                                className={`px-8 py-3 rounded-full font-bold transition-all shadow-lg whitespace-normal text-center w-full sm:w-auto leading-snug ${
+                                    allQuestionsCorrect
+                                        ? 'bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-indigo-500/20 animate-pulse'
                                         : 'bg-slate-700 text-slate-400 cursor-not-allowed'
                                 }`}>
                                 {allQuestionsCorrect 
