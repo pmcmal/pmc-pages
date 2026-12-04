@@ -123,35 +123,33 @@ const PortfolioStore = () => {
 
     const renderProducts = () => {
         return products.map(product => (
-            <div key={product.id} className="group relative bg-gray-900 border border-green-900/50 hover:border-green-500/50 transition-all duration-300 p-6 flex flex-col h-full hover:shadow-[0_0_20px_rgba(34,197,94,0.1)]">
-                <div className="absolute top-4 right-4 flex gap-2">
-                    {product.tags.map(tag => (
-                        <span key={tag} className="text-[10px] border border-green-800 text-green-400 px-1 uppercase">{tag}</span>
-                    ))}
-                </div>
-                
-                <div className="mb-4 mt-2">
-                    <h3 className="text-2xl font-bold text-white mb-1 group-hover:text-green-400 transition-colors">{product.name}</h3>
-                    <span className="text-xs text-gray-500 uppercase tracking-wider">{product.unit} unit</span>
-                </div>
-                
-                <div className="w-full h-32 bg-black/50 mb-4 border border-green-900/30 flex items-center justify-center overflow-hidden relative">
-                    <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
-                    <span className="text-4xl font-bold text-green-900/30 select-none group-hover:text-green-500/20 transition-colors">PMC-{Math.floor(Math.random()*900)+100}</span>
+            <div key={product.id} className="group bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-5 flex flex-col hover:shadow-lg hover:border-gray-300 dark:hover:border-gray-700 transition-all duration-200">
+                <div className="flex items-start justify-between mb-3">
+                    <div className="flex gap-1.5 flex-wrap">
+                        {product.tags.map(tag => (
+                            <span key={tag} className="text-[10px] font-semibold uppercase tracking-wider bg-primary/10 text-primary px-2 py-0.5 rounded-full">{tag}</span>
+                        ))}
+                    </div>
+                    <span className="text-xs text-gray-400 dark:text-gray-500">{product.unit}</span>
                 </div>
 
-                <p className="text-gray-400 text-sm mb-6 flex-grow font-sans leading-relaxed">
-                    {product.description}
-                </p>
+                <div className="w-full h-28 bg-gray-50 dark:bg-gray-800 rounded-lg mb-4 flex items-center justify-center overflow-hidden">
+                    <span className="text-3xl font-bold text-gray-200 dark:text-gray-700 select-none group-hover:scale-110 transition-transform duration-300">
+                        {product.name.slice(0, 2).toUpperCase()}
+                    </span>
+                </div>
 
-                <div className="flex items-center justify-between mt-auto pt-4 border-t border-green-900/30">
-                    <span className="text-xl font-bold text-white">{product.price.toFixed(2)} €</span>
-                    <Button 
+                <h3 className="text-base font-semibold mb-1">{product.name}</h3>
+                <p className="text-gray-500 dark:text-gray-400 text-sm mb-5 flex-grow leading-relaxed">{product.description}</p>
+
+                <div className="flex items-center justify-between mt-auto pt-4 border-t border-gray-100 dark:border-gray-800">
+                    <span className="text-lg font-bold">{product.price.toFixed(2)} €</span>
+                    <Button
                         onClick={() => addToCart(product.id)}
-                        className="bg-green-900/20 hover:bg-green-600 hover:text-black text-green-500 border border-green-700 hover:border-green-500 px-4 py-2 text-sm font-bold uppercase transition-all active:scale-95"
-                        variant="ghost"
+                        size="sm"
+                        className="gap-1.5"
                     >
-                        Add to Cart
+                        <ShoppingCart className="w-3.5 h-3.5" /> Dodaj
                     </Button>
                 </div>
             </div>
@@ -170,24 +168,22 @@ const PortfolioStore = () => {
         }
 
         return cart.map(item => (
-            <div key={item.id} className="flex gap-4 bg-black/40 p-3 border border-green-900/50">
-                <div className="w-16 h-16 bg-green-900/20 border border-green-900/30 flex items-center justify-center text-xs text-green-700">
-                    IMG
+            <div key={item.id} className="flex gap-3 p-3 rounded-lg border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50">
+                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                    <span className="text-sm font-bold text-primary">{item.name.slice(0,2).toUpperCase()}</span>
                 </div>
-                <div className="flex-1">
-                    <div className="flex justify-between items-start mb-1">
-                        <h4 className="font-bold text-white text-sm">{item.name}</h4>
-                        <span className="text-green-400 font-mono text-sm">{(item.price * item.quantity).toFixed(2)} €</span>
+                <div className="flex-1 min-w-0">
+                    <div className="flex justify-between items-start gap-2 mb-1">
+                        <h4 className="font-medium text-sm truncate">{item.name}</h4>
+                        <span className="text-sm font-semibold shrink-0">{(item.price * item.quantity).toFixed(2)} €</span>
                     </div>
-                    <p className="text-[10px] text-gray-500 uppercase mb-2">{item.unit}</p>
-                    
-                    <div className="flex items-center gap-3">
-                        <div className="flex items-center border border-green-800">
-                            <button onClick={() => updateQuantity(item.id, -1)} className="px-2 py-1 text-green-600 hover:bg-green-900 hover:text-white transition-colors">-</button>
-                            <span className="px-2 text-sm text-white font-mono min-w-[1.5rem] text-center">{item.quantity}</span>
-                            <button onClick={() => updateQuantity(item.id, 1)} className="px-2 py-1 text-green-600 hover:bg-green-900 hover:text-white transition-colors">+</button>
+                    <div className="flex items-center gap-2 mt-2">
+                        <div className="flex items-center rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                            <button onClick={() => updateQuantity(item.id, -1)} className="px-2.5 py-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-sm">−</button>
+                            <span className="px-2 text-sm font-medium min-w-[1.5rem] text-center">{item.quantity}</span>
+                            <button onClick={() => updateQuantity(item.id, 1)} className="px-2.5 py-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-sm">+</button>
                         </div>
-                        <button onClick={() => updateQuantity(item.id, -item.quantity)} className="text-xs text-red-900 hover:text-red-500 ml-auto">REMOVE</button>
+                        <button onClick={() => updateQuantity(item.id, -item.quantity)} className="text-xs text-red-400 hover:text-red-600 ml-auto transition-colors">Usuń</button>
                     </div>
                 </div>
             </div>
@@ -195,103 +191,90 @@ const PortfolioStore = () => {
     };
 
     return (
-        <div className="bg-gray-950 text-green-500 min-h-screen flex flex-col selection:bg-green-900 selection:text-white font-courier">
-            <div className="scanline"></div>
+        <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100 flex flex-col">
 
             {/* Navbar */}
-            <nav className="border-b border-green-900 bg-black/80 backdrop-blur-md sticky top-0 z-50">
-                <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-                    <Link to="/" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
-                        <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-                        <h1 className="text-2xl font-bold tracking-tighter text-white">PMC <span className="text-green-600 text-sm font-normal uppercase tracking-widest">Services</span></h1>
+            <nav className="border-b border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md sticky top-0 z-50">
+                <div className="container mx-auto max-w-6xl px-4 py-3 flex justify-between items-center">
+                    <Link to="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+                        <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
+                            <span className="text-primary-foreground text-xs font-bold">P</span>
+                        </div>
+                        <span className="font-semibold text-sm">PMC Services</span>
                     </Link>
-                    <Button 
+                    <button
                         onClick={openCart}
-                        className="group flex items-center gap-2 border border-green-800 hover:border-green-500 hover:bg-green-900/30 px-4 py-2 transition-all duration-300 bg-transparent text-green-500 hover:text-white"
-                        variant="ghost"
+                        className="flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors text-sm font-medium"
                     >
                         <ShoppingCart className="w-4 h-4" />
-                        <span className="text-sm uppercase tracking-wider">Koszyk</span>
+                        <span>Koszyk</span>
                         {totalItems > 0 && (
-                            <span className="bg-green-600 text-black text-xs font-bold px-1.5 py-0.5 rounded">
+                            <span className="bg-primary text-primary-foreground text-xs font-bold px-1.5 py-0.5 rounded-full min-w-[1.25rem] text-center">
                                 {totalItems}
                             </span>
                         )}
-                    </Button>
+                    </button>
                 </div>
             </nav>
 
             {/* Hero */}
-            <header className="container mx-auto px-4 py-12 text-center border-b border-green-900/30">
-                <h2 className="text-4xl md:text-6xl font-bold text-white mb-4 glow-text-store">ENGINEERING & DESIGN</h2>
-                <p className="text-green-400/80 max-w-2xl mx-auto text-sm md:text-base">
-                    Przykładowy sklep do portfolio. Oferujemy zaawansowane usługi technologiczne i cyfrowe.
-                    Najwyższa jakość realizacji.
-                </p>
-                <div className="mt-6 inline-block border border-green-900 bg-green-900/10 text-green-400 px-4 py-2 text-xs uppercase tracking-widest">
-                    Status: System Operational
+            <header className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+                <div className="container mx-auto max-w-6xl px-4 py-14 text-center">
+                    <span className="inline-block text-xs font-semibold uppercase tracking-widest text-primary mb-4 px-3 py-1 rounded-full bg-primary/10">Demo portfolio</span>
+                    <h2 className="text-3xl sm:text-5xl font-bold mb-4 tracking-tight">Engineering &amp; Design</h2>
+                    <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto text-base">
+                        Przykładowy sklep do portfolio — usługi technologiczne i cyfrowe na zamówienie.
+                    </p>
                 </div>
             </header>
 
             {/* Products Grid */}
-            <main className="container mx-auto px-4 py-12 flex-grow">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <main className="container mx-auto max-w-6xl px-4 py-12 flex-grow">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                     {renderProducts()}
                 </div>
             </main>
 
             {/* Footer */}
-            <footer className="border-t border-green-900 bg-black py-8 mt-auto">
-                <div className="container mx-auto px-4 text-center">
-                    <p className="text-green-800 text-xs uppercase tracking-widest mb-2">PMC Services © 2023</p>
-                    <div className="flex justify-center gap-4 text-xs text-gray-600">
-                        <a href="#" className="hover:text-green-500">Regulamin</a>
-                        <span>|</span>
-                        <a href="#" className="hover:text-green-500">Portfolio</a>
-                        <span>|</span>
-                        <a href="#" className="hover:text-green-500">Kontakt</a>
+            <footer className="border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 py-8 mt-auto">
+                <div className="container mx-auto max-w-6xl px-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-gray-400">
+                    <span>PMC Services — przykład portfolio</span>
+                    <div className="flex gap-4">
+                        <Link to="/" className="hover:text-gray-900 dark:hover:text-gray-100 transition-colors">← Strona główna</Link>
                     </div>
                 </div>
             </footer>
 
-            {/* Cart Modal */}
+            {/* Cart Drawer */}
             {isCartOpen && (
-                <div className="fixed inset-0 z-[60]" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-                    {/* Backdrop */}
-                    <div 
-                        className={`absolute inset-0 bg-black/90 backdrop-blur-sm transition-opacity duration-300 ${isAnimating ? 'opacity-100' : 'opacity-0'}`} 
+                <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true">
+                    <div
+                        className={`absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-300 ${isAnimating ? 'opacity-100' : 'opacity-0'}`}
                         onClick={closeCart}
-                    ></div>
-                    
-                    {/* Panel */}
-                    <div 
-                        className={`absolute inset-y-0 right-0 w-full max-w-md bg-gray-900 border-l border-green-800 shadow-2xl transition-transform duration-300 ease-in-out flex flex-col ${isAnimating ? 'translate-x-0' : 'translate-x-full'}`}
-                    >
-                        
-                        <div className="p-6 border-b border-green-800 flex justify-between items-center bg-black/50">
-                            <h2 className="text-xl font-bold text-white uppercase tracking-wider">Twoje Zamówienie</h2>
-                            <button onClick={closeCart} className="text-green-600 hover:text-white transition-colors">
+                    />
+                    <div className={`absolute inset-y-0 right-0 w-full max-w-md bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-800 shadow-2xl transition-transform duration-300 ease-in-out flex flex-col ${isAnimating ? 'translate-x-0' : 'translate-x-full'}`}>
+                        <div className="p-5 border-b border-gray-200 dark:border-gray-800 flex justify-between items-center">
+                            <h2 className="text-lg font-semibold">Twoje zamówienie</h2>
+                            <button onClick={closeCart} className="text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800">
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
-
-                        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                        <div className="flex-1 overflow-y-auto p-5 space-y-3">
                             {renderCartItems()}
                         </div>
-
-                        <div className="p-6 border-t border-green-800 bg-black/50">
-                            <div className="flex justify-between items-end mb-4">
-                                <span className="text-sm text-green-600 uppercase">Suma</span>
-                                <span className="text-2xl font-bold text-white">{totalValue.toFixed(2)} €</span>
+                        <div className="p-5 border-t border-gray-200 dark:border-gray-800">
+                            <div className="flex justify-between items-center mb-4">
+                                <span className="text-sm text-gray-500">Łącznie</span>
+                                <span className="text-2xl font-bold">{totalValue.toFixed(2)} €</span>
                             </div>
-                            <Button 
+                            <Button
                                 onClick={handleCheckout}
                                 disabled={cart.length === 0}
-                                className="w-full bg-green-700 hover:bg-green-600 text-black font-bold py-3 px-4 uppercase tracking-widest transition-all duration-200 hover:shadow-[0_0_15px_rgba(34,197,94,0.4)]"
+                                className="w-full font-semibold py-3"
                             >
-                                Initiate Secure Checkout
+                                Złóż zamówienie
                             </Button>
-                            <p className="text-[10px] text-center text-green-800 mt-3">Płatność online / Przelew tradycyjny. Szyfrowane połączenie.</p>
+                            <p className="text-xs text-center text-gray-400 mt-3">Płatność online lub przelew. Bezpieczne połączenie.</p>
                         </div>
                     </div>
                 </div>

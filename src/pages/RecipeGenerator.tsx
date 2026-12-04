@@ -80,7 +80,7 @@ const RecipeGenerator = () => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex items-center space-x-2 mb-4">
+          <div className="flex flex-wrap items-center gap-2 mb-4">
             <Button
               onClick={handleSurpriseMeToggle}
               variant={isSurpriseMeActive ? "default" : "outline"}

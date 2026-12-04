@@ -255,7 +255,7 @@ const ShortAICourse = () => {
             <header id="start" className="pt-32 pb-20 px-4 text-center relative overflow-hidden">
                 <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] max-w-full h-[500px] bg-indigo-600/20 rounded-full blur-[100px] -z-10"></div>
                 
-                <h1 className="text-5xl md:text-7xl font-bold mb-6 leading-tight">
+                <h1 className="text-3xl sm:text-5xl md:text-7xl font-bold mb-6 leading-tight break-words hyphens-auto">
                     Zrozum Sztuczną Inteligencję <br />
                     <span className="bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">w 15 minut</span>
                 </h1>
