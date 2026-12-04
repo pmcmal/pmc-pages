@@ -212,3 +212,112 @@
 .winamp-eq-bar {
     animation: winamp-eq 0.8s ease-in-out infinite;
 }
+
+/* ── Y2K / 90s tech theme ── */
+
+.y2k {
+    --radius: 2px;
+    --primary: 160 100% 35%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 160 100% 35%;
+    --border: 160 20% 75%;
+    --background: 160 8% 95%;
+    --foreground: 200 50% 10%;
+    --card: 160 8% 97%;
+    --card-foreground: 200 50% 10%;
+    --muted: 160 8% 90%;
+    --muted-foreground: 200 15% 40%;
+    --secondary: 160 8% 90%;
+    --secondary-foreground: 200 50% 10%;
+    --accent: 160 8% 90%;
+    --accent-foreground: 200 50% 10%;
+    --popover: 160 8% 97%;
+    --popover-foreground: 200 50% 10%;
+    --input: 160 20% 75%;
+}
+
+.y2k.dark {
+    --primary: 160 100% 50%;
+    --primary-foreground: 0 0% 0%;
+    --ring: 160 100% 50%;
+    --border: 160 40% 20%;
+    --background: 200 50% 4%;
+    --foreground: 160 60% 80%;
+    --card: 200 45% 7%;
+    --card-foreground: 160 60% 80%;
+    --muted: 200 30% 12%;
+    --muted-foreground: 160 20% 50%;
+    --secondary: 200 30% 12%;
+    --secondary-foreground: 160 60% 80%;
+    --accent: 200 30% 12%;
+    --accent-foreground: 160 60% 80%;
+    --popover: 200 45% 7%;
+    --popover-foreground: 160 60% 80%;
+    --input: 160 40% 20%;
+}
+
+.y2k body {
+    font-family: 'Courier Prime', 'Consolas', monospace;
+    background-image:
+        linear-gradient(rgba(0, 255, 170, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 170, 0.04) 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+
+.y2k h1,
+.y2k h2,
+.y2k h3,
+.y2k .font-display {
+    font-family: 'VT323', monospace;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.y2k .rounded-xl { border-radius: 2px; }
+.y2k .rounded-lg { border-radius: 2px; }
+.y2k .rounded-md { border-radius: 1px; }
+.y2k .rounded-full:not(button):not([role="button"]) { border-radius: 2px; }
+
+@keyframes y2k-scanline {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
+}
+
+.y2k-scanlines {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    pointer-events: none;
+    z-index: 9999;
+    background:
+        repeating-linear-gradient(
+            0deg,
+            transparent,
+            transparent 2px,
+            rgba(0, 0, 0, 0.03) 2px,
+            rgba(0, 0, 0, 0.03) 4px
+        );
+}
+
+.y2k.dark .y2k-scanlines {
+    background:
+        repeating-linear-gradient(
+            0deg,
+            transparent,
+            transparent 2px,
+            rgba(0, 255, 170, 0.015) 2px,
+            rgba(0, 255, 170, 0.015) 4px
+        );
+}
+
+.y2k a:hover,
+.y2k button:hover {
+    text-shadow: 0 0 8px rgba(0, 255, 170, 0.3);
+}
+
+.y2k.dark a:hover,
+.y2k.dark button:hover {
+    text-shadow: 0 0 8px rgba(0, 255, 170, 0.5);
+}
