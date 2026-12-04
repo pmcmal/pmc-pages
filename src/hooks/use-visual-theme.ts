@@ -13,7 +13,7 @@ function notify() {
 function apply(t: VisualTheme) {
   current = t;
   document.documentElement.classList.toggle("y2k", t === "y2k");
-  try { localStorage.setItem(STORAGE_KEY, t); } catch {}
+  try { localStorage.setItem(STORAGE_KEY, t); } catch { /* storage unavailable */ }
   notify();
 }
 
@@ -23,7 +23,7 @@ try {
     current = "y2k";
     document.documentElement.classList.add("y2k");
   }
-} catch {}
+} catch { /* storage unavailable */ }
 
 export function useVisualTheme() {
   const theme = useSyncExternalStore(
