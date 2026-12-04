@@ -213,74 +213,94 @@
     animation: winamp-eq 0.8s ease-in-out infinite;
 }
 
-/* ── Y2K / 90s tech theme ── */
+/* ── Y2K / futurism theme ── */
 
 .y2k {
-    --radius: 2px;
-    --primary: 160 100% 35%;
+    --radius: 12px;
+    --primary: 215 100% 55%;
     --primary-foreground: 0 0% 100%;
-    --ring: 160 100% 35%;
-    --border: 160 20% 75%;
-    --background: 160 8% 95%;
-    --foreground: 200 50% 10%;
-    --card: 160 8% 97%;
-    --card-foreground: 200 50% 10%;
-    --muted: 160 8% 90%;
-    --muted-foreground: 200 15% 40%;
-    --secondary: 160 8% 90%;
-    --secondary-foreground: 200 50% 10%;
-    --accent: 160 8% 90%;
-    --accent-foreground: 200 50% 10%;
-    --popover: 160 8% 97%;
-    --popover-foreground: 200 50% 10%;
-    --input: 160 20% 75%;
+    --ring: 215 100% 55%;
+    --border: 220 20% 82%;
+    --background: 230 25% 96%;
+    --foreground: 220 40% 13%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 40% 13%;
+    --muted: 220 15% 92%;
+    --muted-foreground: 220 10% 45%;
+    --secondary: 220 15% 92%;
+    --secondary-foreground: 220 40% 13%;
+    --accent: 185 80% 92%;
+    --accent-foreground: 215 100% 40%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 40% 13%;
+    --input: 220 20% 82%;
 }
 
 .y2k.dark {
-    --primary: 160 100% 50%;
-    --primary-foreground: 0 0% 0%;
-    --ring: 160 100% 50%;
-    --border: 160 40% 20%;
-    --background: 200 50% 4%;
-    --foreground: 160 60% 80%;
-    --card: 200 45% 7%;
-    --card-foreground: 160 60% 80%;
-    --muted: 200 30% 12%;
-    --muted-foreground: 160 20% 50%;
-    --secondary: 200 30% 12%;
-    --secondary-foreground: 160 60% 80%;
-    --accent: 200 30% 12%;
-    --accent-foreground: 160 60% 80%;
-    --popover: 200 45% 7%;
-    --popover-foreground: 160 60% 80%;
-    --input: 160 40% 20%;
+    --primary: 215 100% 60%;
+    --primary-foreground: 0 0% 100%;
+    --ring: 185 100% 50%;
+    --border: 220 20% 18%;
+    --background: 225 30% 6%;
+    --foreground: 220 15% 85%;
+    --card: 225 25% 9%;
+    --card-foreground: 220 15% 85%;
+    --muted: 225 20% 14%;
+    --muted-foreground: 220 10% 50%;
+    --secondary: 225 20% 14%;
+    --secondary-foreground: 220 15% 85%;
+    --accent: 225 20% 14%;
+    --accent-foreground: 185 100% 60%;
+    --popover: 225 25% 9%;
+    --popover-foreground: 220 15% 85%;
+    --input: 220 20% 18%;
 }
 
 .y2k body {
-    font-family: 'Courier Prime', 'Consolas', monospace;
+    font-family: 'Inter', system-ui, sans-serif;
     background-image:
-        linear-gradient(rgba(0, 255, 170, 0.04) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0, 255, 170, 0.04) 1px, transparent 1px);
-    background-size: 24px 24px;
+        linear-gradient(rgba(100, 180, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(100, 180, 255, 0.03) 1px, transparent 1px);
+    background-size: 32px 32px;
+}
+
+.y2k.dark body {
+    background-image:
+        linear-gradient(rgba(0, 200, 220, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 200, 220, 0.04) 1px, transparent 1px);
+    background-size: 32px 32px;
 }
 
 .y2k h1,
 .y2k h2,
 .y2k h3,
 .y2k .font-display {
-    font-family: 'VT323', monospace;
-    letter-spacing: 0.02em;
+    font-family: 'Orbitron', 'Space Grotesk', system-ui, sans-serif;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
 }
 
-.y2k .rounded-xl { border-radius: 2px; }
-.y2k .rounded-lg { border-radius: 2px; }
-.y2k .rounded-md { border-radius: 1px; }
-.y2k .rounded-full:not(button):not([role="button"]) { border-radius: 2px; }
+.y2k h1 {
+    background: linear-gradient(180deg, #e0e0e8 0%, #c0c0c0 40%, #808090 60%, #e0e0e8 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
 
-@keyframes y2k-scanline {
-    0% { transform: translateY(-100%); }
-    100% { transform: translateY(100vh); }
+.y2k.dark h1 {
+    background: linear-gradient(180deg, #e8e8f0 0%, #a0b0c0 40%, #6080a0 60%, #d0e0f0 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.y2k .rounded-xl { border-radius: 14px; }
+.y2k .rounded-lg { border-radius: 12px; }
+.y2k .rounded-md { border-radius: 10px; }
+
+.y2k button,
+.y2k [role="button"] {
+    border-radius: 50px;
 }
 
 .y2k-scanlines {
@@ -295,9 +315,9 @@
         repeating-linear-gradient(
             0deg,
             transparent,
-            transparent 2px,
-            rgba(0, 0, 0, 0.03) 2px,
-            rgba(0, 0, 0, 0.03) 4px
+            transparent 3px,
+            rgba(0, 0, 0, 0.015) 3px,
+            rgba(0, 0, 0, 0.015) 4px
         );
 }
 
@@ -306,18 +326,35 @@
         repeating-linear-gradient(
             0deg,
             transparent,
-            transparent 2px,
-            rgba(0, 255, 170, 0.015) 2px,
-            rgba(0, 255, 170, 0.015) 4px
+            transparent 3px,
+            rgba(0, 180, 255, 0.01) 3px,
+            rgba(0, 180, 255, 0.01) 4px
         );
 }
 
-.y2k a:hover,
-.y2k button:hover {
-    text-shadow: 0 0 8px rgba(0, 255, 170, 0.3);
+@keyframes y2k-shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
 }
 
-.y2k.dark a:hover,
-.y2k.dark button:hover {
-    text-shadow: 0 0 8px rgba(0, 255, 170, 0.5);
+.y2k a:hover {
+    text-shadow: 0 0 12px rgba(0, 100, 255, 0.25);
+}
+
+.y2k.dark a:hover {
+    text-shadow: 0 0 12px rgba(0, 200, 220, 0.4);
+}
+
+.y2k button:hover,
+.y2k [role="button"]:hover {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.3),
+        0 0 16px rgba(0, 100, 255, 0.15);
+}
+
+.y2k.dark button:hover,
+.y2k.dark [role="button"]:hover {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.1),
+        0 0 16px rgba(0, 200, 220, 0.2);
 }

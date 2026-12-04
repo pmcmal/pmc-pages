@@ -25,6 +25,7 @@ const TunnelGame = lazy(() => import("./pages/TunnelGame"));
 const DetectiveGame = lazy(() => import("./pages/DetectiveGame"));
 const Tools = lazy(() => import("./pages/Tools"));
 const QuoteCalendar = lazy(() => import("./pages/QuoteCalendar"));
+const Gallery = lazy(() => import("./pages/Gallery"));
 
 const queryClient = new QueryClient();
 
@@ -56,6 +57,7 @@ const App = () => (
               <Route path="/sprawa-magazynu" element={<DetectiveGame />} />
               <Route path="/narzedzia" element={<Tools />} />
               <Route path="/kalendarz-cytatow" element={<QuoteCalendar />} />
+              <Route path="/galeria" element={<Gallery />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

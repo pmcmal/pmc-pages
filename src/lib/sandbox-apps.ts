@@ -22,4 +22,10 @@ export const sandboxApps: SandboxApp[] = [
     description: "Kod QR, generator hasel, konwerter jednostek i licznik tekstu - wszystko lokalnie w przegladarce.",
     path: "/narzedzia",
   },
+  {
+    key: "galeria",
+    title: "Galeria kolekcji",
+    description: "Zdjecia kolekcji IT, telefonow i elektroniki.",
+    path: "/galeria",
+  },
 ];

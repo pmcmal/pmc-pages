@@ -1,6 +1,6 @@
 import { useTheme } from "next-themes";
 import { useTranslation } from "react-i18next";
-import { Languages, Moon, Sun, Monitor } from "lucide-react";
+import { Languages, Moon, Sun, Orbit } from "lucide-react";
 import { useVisualTheme } from "@/hooks/use-visual-theme";
 
 export const SiteControls = () => {
@@ -34,11 +34,11 @@ export const SiteControls = () => {
           title={visualTheme === "y2k" ? "Motyw domyślny" : "Motyw Y2K"}
           className={`flex items-center justify-center w-10 h-10 rounded-full border backdrop-blur-md transition-colors ${
             visualTheme === "y2k"
-              ? "border-emerald-500 bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30"
+              ? "border-blue-500 bg-blue-500/20 text-blue-400 hover:bg-blue-500/30"
               : "border-gray-300 dark:border-gray-700 bg-white/80 dark:bg-gray-900/80 hover:bg-gray-100 dark:hover:bg-gray-800"
           }`}
         >
-          <Monitor className="h-4 w-4" />
+          <Orbit className="h-4 w-4" />
         </button>
       </div>
     </>
