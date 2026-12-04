@@ -124,7 +124,7 @@ const ProjectGrid = ({
             }}
             to={project.path}
             style={{ transform: `scale(${getScale(project.path)})`, transition: "transform 150ms ease-out" }}
-            className="group flex flex-col rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-gray-300 dark:hover:border-gray-700 hover:shadow-md will-change-transform overflow-hidden"
+            className="group flex flex-col rounded-xl border border-border bg-card text-card-foreground hover:border-border hover:shadow-md will-change-transform overflow-hidden"
           >
             <div className={`h-1 ${project.bar}`} />
             <div className="flex flex-col flex-grow p-5">
@@ -132,7 +132,7 @@ const ProjectGrid = ({
                 <Icon className="w-5 h-5" />
               </div>
               <h2 className="font-semibold mb-1">{project.title}</h2>
-              <p className="text-sm text-gray-500 dark:text-gray-400 flex-grow">{project.description}</p>
+              <p className="text-sm text-muted-foreground flex-grow">{project.description}</p>
               {live[project.key] && (
                 <span
                   className={`mt-3 text-xs truncate ${
@@ -144,7 +144,7 @@ const ProjectGrid = ({
                   {live[project.key]!.text}
                 </span>
               )}
-              <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-gray-400 dark:text-gray-500 group-hover:text-gray-900 dark:group-hover:text-gray-100 transition-colors">
+              <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">
                 {openLabel} <ArrowRight className="w-3.5 h-3.5" />
               </span>
             </div>
@@ -189,28 +189,28 @@ const Index = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+    <div className="min-h-screen bg-background text-foreground">
       <SiteControls />
 
       <div className="container mx-auto max-w-5xl xl:max-w-7xl px-4 py-16">
         <header className="flex flex-col items-center text-center mb-14">
           <PMCLogo />
           <h1 className="font-display text-xl sm:text-2xl font-semibold mt-5 tracking-tight">{t("index.name")}</h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-2 max-w-xl">{t("index.subtitle")}</p>
+          <p className="text-muted-foreground mt-2 max-w-xl">{t("index.subtitle")}</p>
         </header>
 
-        <div className="mb-10 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden">
+        <div className="mb-10 rounded-xl border border-border bg-card text-card-foreground overflow-hidden">
           <button
             onClick={() => setBlogOpen(!blogOpen)}
-            className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+            className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-muted/40 transition-colors"
           >
             <span className="flex items-center gap-2 font-semibold">
               <Newspaper className="w-4 h-4 text-cyan-500" /> {t("blogBar.title")}
             </span>
-            <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${blogOpen ? "rotate-180" : ""}`} />
+            <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${blogOpen ? "rotate-180" : ""}`} />
           </button>
           {blogOpen && (
-            <div className="px-5 pb-5 border-t border-gray-200 dark:border-gray-800 pt-4">
+            <div className="px-5 pb-5 border-t border-border pt-4">
               {posts.length === 0 ? (
                 <p className="text-sm text-gray-500 dark:text-gray-400">{t("blogBar.empty")}</p>
               ) : (
@@ -231,14 +231,14 @@ const Index = () => {
         </div>
 
         <section className="mb-10">
-          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-4">
+          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-4">
             <Sparkles className="w-4 h-4" /> {t("index.sectionAi")}
           </h2>
           <ProjectGrid items={aiProjects} openLabel={t("index.open")} live={live} />
         </section>
 
         <section>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-4">
             {t("index.sectionOther")}
           </h2>
           <ProjectGrid items={otherProjects} openLabel={t("index.open")} live={live} />
