@@ -11,12 +11,6 @@ export interface SandboxApp {
 
 export const sandboxApps: SandboxApp[] = [
   {
-    key: "sprawa-magazynu",
-    title: "Sprawa magazynu nr 3",
-    description: "Kryminal w realiach PRL: przesluchania, tablica sledztwa i krotkie przejscia korytarzem.",
-    path: "/sprawa-magazynu",
-  },
-  {
     key: "narzedzia",
     title: "Drobne narzedzia",
     description: "Kod QR, generator hasel, konwerter jednostek i licznik tekstu - wszystko lokalnie w przegladarce.",
