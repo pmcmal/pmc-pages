@@ -1,34 +1,29 @@
 User-agent: Googlebot
 Allow: /
 Disallow: /admin
-Disallow: /narzedzia
 Disallow: /sprawa-magazynu
 Disallow: /galeria
 
 User-agent: Bingbot
 Allow: /
 Disallow: /admin
-Disallow: /narzedzia
 Disallow: /sprawa-magazynu
 Disallow: /galeria
 
 User-agent: Twitterbot
 Allow: /
 Disallow: /admin
-Disallow: /narzedzia
 Disallow: /sprawa-magazynu
 Disallow: /galeria
 
 User-agent: facebookexternalhit
 Allow: /
 Disallow: /admin
-Disallow: /narzedzia
 Disallow: /sprawa-magazynu
 Disallow: /galeria
 
 User-agent: *
 Allow: /
 Disallow: /admin
-Disallow: /narzedzia
 Disallow: /sprawa-magazynu
 Disallow: /galeria

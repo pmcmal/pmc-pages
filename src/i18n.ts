@@ -33,6 +33,7 @@ const resources = {
         cvGenerator: { title: "Generator CV", description: "Prosty i schludny kreator CV z podglądem na żywo, zapisem w przeglądarce i eksportem do PDF." },
         tunel: { title: "Tunel", description: "Gra 3D: lec przez bramki i zbieraj krysztaly. Sterowanie dotykiem albo WSAD." },
         kalendarzCytatow: { title: "Kalendarz cytatow", description: "Cytaty z polskiej literatury dobrane przez AI, jeden na kazdy dzien miesiaca." },
+        narzedzia: { title: "Drobne narzedzia", description: "Kod QR, generator hasel, konwerter jednostek i licznik tekstu - wszystko lokalnie w przegladarce." },
       },
       footer: {
         createdBy: "Stworzył Paweł Malec ®",
@@ -83,6 +84,7 @@ const resources = {
         cvGenerator: { title: "CV Generator", description: "A simple and clean CV builder with live preview, browser storage, and PDF export." },
         tunel: { title: "Tunnel", description: "3D game: fly through gates and collect crystals. Touch or WASD control." },
         kalendarzCytatow: { title: "Quote Calendar", description: "Quotes from Polish literature added by AI, one for each day of the month." },
+        narzedzia: { title: "Pocket tools", description: "QR code, password generator, unit converter, and text counter – all running locally in the browser." },
       },
       footer: {
         createdBy: "Built by Paweł Malec ®",
