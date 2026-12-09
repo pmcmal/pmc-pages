@@ -10,6 +10,7 @@ export interface PasswordOptions {
   upper: boolean;
   digits: boolean;
   symbols: boolean;
+  polish: boolean;
   /** Pomija znaki mylace sie na wydruku: O/0, l/1/I. */
   avoidAmbiguous: boolean;
 }
@@ -19,6 +20,7 @@ const SETS = {
   upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
   digits: "0123456789",
   symbols: "!@#$%^&*()-_=+[]{};:,.?",
+  polish: "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ",
 };
 const AMBIGUOUS = "O0oIl1|`'\"{}[]";
 
@@ -28,6 +30,7 @@ export const DEFAULT_PASSWORD_OPTIONS: PasswordOptions = {
   upper: true,
   digits: true,
   symbols: true,
+  polish: false,
   avoidAmbiguous: true,
 };
 
@@ -37,6 +40,7 @@ export function passwordAlphabet(options: PasswordOptions): string {
   if (options.upper) alphabet += SETS.upper;
   if (options.digits) alphabet += SETS.digits;
   if (options.symbols) alphabet += SETS.symbols;
+  if (options.polish) alphabet += SETS.polish;
   if (options.avoidAmbiguous) {
     alphabet = [...alphabet].filter((c) => !AMBIGUOUS.includes(c)).join("");
   }

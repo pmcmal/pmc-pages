@@ -141,6 +141,7 @@ const PasswordTool = () => {
     { key: "upper", label: "WIELKIE" },
     { key: "digits", label: "cyfry" },
     { key: "symbols", label: "znaki !@#" },
+    { key: "polish", label: "polskie ą ę ó…" },
     { key: "avoidAmbiguous", label: "bez mylących O0Il1" },
   ];
 

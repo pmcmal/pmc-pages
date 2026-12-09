@@ -509,18 +509,25 @@ const IDLE_CHECK_INTERVAL_MS = 15 * 1000;
 // Sprawdzanie realnego uplywu czasu (Date.now()) w interwale zamiast pojedynczego
 // dlugiego setTimeout - przegladarki mocno tortluja timery na kartach w tle,
 // wiec sam setTimeout ustawiony na 10 min potrafi nie odpalic sie na czas.
-function useIdleLogout() {
+function useIdleLogout(beforeLogout?: () => Promise<void>) {
+  const cbRef = useRef(beforeLogout);
+  // Zawsze aktualny callback bez re-rejestrowania listenerow
+  useEffect(() => { cbRef.current = beforeLogout; });
+
   useEffect(() => {
     let lastActivity = Date.now();
-    const markActivity = () => {
-      lastActivity = Date.now();
-    };
+    let triggered = false;
+    const markActivity = () => { lastActivity = Date.now(); };
 
     const checkIdle = () => {
-      if (Date.now() - lastActivity >= IDLE_LOGOUT_MS) {
+      if (triggered || Date.now() - lastActivity < IDLE_LOGOUT_MS) return;
+      triggered = true;
+      clearInterval(intervalId);
+      void (async () => {
+        try { if (cbRef.current) await cbRef.current(); } catch { /* ignore */ }
         supabase.auth.signOut();
         toast.info("Wylogowano automatycznie po 10 minutach bezczynności.");
-      }
+      })();
     };
 
     const events = ["mousemove", "mousedown", "keydown", "scroll", "touchstart"];
@@ -583,7 +590,6 @@ const LoginForm = () => {
 const emptyForm = { title: "", slug: "", excerpt: "", content: "", date: "", draft: false };
 
 const Editor = ({ session }: { session: Session }) => {
-  useIdleLogout();
   const [form, setForm] = useState(emptyForm);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingSlug, setDeletingSlug] = useState<string | null>(null);
@@ -598,6 +604,25 @@ const Editor = ({ session }: { session: Session }) => {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const contentRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Refs do auto-save przed wylogowaniem - unikamy stale closure w callbacku
+  const formRef = useRef(form);
+  const isEditingRef = useRef(isEditing);
+  const savedSnapshotRef = useRef(JSON.stringify(emptyForm));
+  useEffect(() => { formRef.current = form; }, [form]);
+  useEffect(() => { isEditingRef.current = isEditing; }, [isEditing]);
+
+  const beforeLogout = async () => {
+    const f = formRef.current;
+    if (!isEditingRef.current || !f.title.trim() || !f.content.trim()) return;
+    if (JSON.stringify(f) === savedSnapshotRef.current) return;
+    const { error } = await supabase.functions.invoke("save-blog-post", {
+      body: { slug: f.slug.trim() || slugify(f.title.trim()), title: f.title.trim(), excerpt: f.excerpt.trim(), content: f.content, date: f.date || undefined, draft: true },
+    });
+    if (!error) toast.info("Niezapisane zmiany zapisano jako szkic przed wylogowaniem.");
+  };
+
+  useIdleLogout(beforeLogout);
 
   const insertAtCursor = (text: string) => {
     const textarea = contentRef.current;
@@ -662,7 +687,9 @@ const Editor = ({ session }: { session: Session }) => {
   const published = posts.filter((p) => !p.draft);
 
   const loadPost = (post: BlogPost) => {
-    setForm({ title: post.title, slug: post.slug, excerpt: post.excerpt, content: post.content, date: post.date, draft: post.draft });
+    const loaded = { title: post.title, slug: post.slug, excerpt: post.excerpt, content: post.content, date: post.date, draft: post.draft };
+    setForm(loaded);
+    savedSnapshotRef.current = JSON.stringify(loaded);
     setSlugTouched(true);
     setIsEditing(true);
     setAiResult("");
@@ -696,6 +723,7 @@ const Editor = ({ session }: { session: Session }) => {
       });
       if (error) throw new Error(await getEdgeFunctionErrorMessage(error, "Nieznany błąd."));
       if (data?.error) throw new Error(data.error);
+      savedSnapshotRef.current = JSON.stringify(emptyForm);
       toast.success(
         asDraft
           ? "Szkic zapisany. Deploy ruszy automatycznie (ok. 1 min) — po odświeżeniu znajdziesz go w oczekujących."
