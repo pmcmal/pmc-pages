@@ -1,45 +1,55 @@
+import type { MouseEvent } from "react";
 import { useTheme } from "next-themes";
 import { useTranslation } from "react-i18next";
-import { Languages, Moon, Sun, Orbit } from "lucide-react";
-import { useVisualTheme } from "@/hooks/use-visual-theme";
+import { Languages, Moon, Sun } from "lucide-react";
+import { runThemeTransition } from "@/hooks/use-visual-theme";
+import { ThemeBackdrop } from "@/components/ThemeBackdrop";
+import { ThemePicker } from "@/components/ThemePicker";
 
+// Kontrolki w prawym gornym rogu kazdej podstrony. Kolory biora z tokenow
+// motywu (.site-chrome-btn w themes.css), wiec pasuja do kazdego motywu,
+// a ThemeBackdrop montujemy tutaj, bo ten komponent jest na kazdej stronie.
 export const SiteControls = () => {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const { t, i18n } = useTranslation();
-  const { visualTheme, toggleVisualTheme } = useVisualTheme();
+  const isDark = resolvedTheme === "dark";
+
+  // Jasny/ciemny tez z rozlewajacym sie kolem. Klase .dark ustawiamy sami
+  // w srodku przejscia, bo next-themes robi to dopiero w efekcie po renderze,
+  // a zrzut "po" musi juz miec nowe kolory.
+  const toggleDark = (e: MouseEvent<HTMLButtonElement>) => {
+    const next = isDark ? "light" : "dark";
+    const origin = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined;
+    runThemeTransition(() => {
+      document.documentElement.classList.toggle("dark", next === "dark");
+      document.documentElement.style.colorScheme = next;
+      setTheme(next);
+    }, origin);
+  };
 
   return (
     <>
-      {visualTheme === "y2k" && <div className="y2k-scanlines" />}
+      <ThemeBackdrop />
       <div className="fixed top-4 right-4 z-[100] flex items-center gap-2 print:hidden">
         <button
+          type="button"
           onClick={() => i18n.changeLanguage(i18n.language === "pl" ? "en" : "pl")}
           aria-label={t("index.langToggle")}
           title={t("index.langToggle")}
-          className="flex items-center justify-center gap-1 h-10 px-3 rounded-full border border-gray-300 dark:border-gray-700 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-xs font-semibold uppercase"
+          className="site-chrome-btn px-3 text-xs font-semibold uppercase"
         >
-          <Languages className="h-4 w-4" /> {i18n.language === "pl" ? "PL" : "EN"}
+          <Languages className="h-4 w-4" aria-hidden /> {i18n.language === "pl" ? "PL" : "EN"}
         </button>
         <button
-          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          type="button"
+          onClick={toggleDark}
           aria-label={t("index.themeToggle")}
           title={t("index.themeToggle")}
-          className="flex items-center justify-center w-10 h-10 rounded-full border border-gray-300 dark:border-gray-700 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          className="site-chrome-btn"
         >
-          {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          {isDark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
         </button>
-        <button
-          onClick={toggleVisualTheme}
-          aria-label="Y2K"
-          title={visualTheme === "y2k" ? "Motyw domyślny" : "Motyw Y2K"}
-          className={`flex items-center justify-center w-10 h-10 rounded-full border backdrop-blur-md transition-colors ${
-            visualTheme === "y2k"
-              ? "border-blue-500 bg-blue-500/20 text-blue-400 hover:bg-blue-500/30"
-              : "border-gray-300 dark:border-gray-700 bg-white/80 dark:bg-gray-900/80 hover:bg-gray-100 dark:hover:bg-gray-800"
-          }`}
-        >
-          <Orbit className="h-4 w-4" />
-        </button>
+        <ThemePicker />
       </div>
     </>
   );
