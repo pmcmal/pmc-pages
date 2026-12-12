@@ -653,6 +653,7 @@ const DrumMachine = () => {
                     type="button"
                     onClick={() => setMuted((m) => ({ ...m, [t.id]: !m[t.id] }))}
                     aria-pressed={muted[t.id]}
+                    aria-label={`Wycisz: ${t.name}`}
                     title="Wycisz"
                     className={`w-8 h-8 shrink-0 rounded-md border text-xs font-bold transition-colors ${
                       muted[t.id] ? "bg-destructive text-destructive-foreground border-destructive" : "border-input hover:bg-accent"
@@ -664,6 +665,7 @@ const DrumMachine = () => {
                     type="button"
                     onClick={() => setSolo((s) => ({ ...s, [t.id]: !s[t.id] }))}
                     aria-pressed={solo[t.id]}
+                    aria-label={`Solo: ${t.name}`}
                     title="Solo"
                     className={`w-8 h-8 shrink-0 rounded-md border text-xs font-bold transition-colors ${
                       solo[t.id] ? "bg-primary text-primary-foreground border-primary" : "border-input hover:bg-accent"
