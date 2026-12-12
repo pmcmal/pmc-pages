@@ -227,6 +227,12 @@ const Kwarantanna = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [isTouch, setIsTouch] = useState(false);
   const [cardsArmed, setCardsArmed] = useState(false);
+  // numer kolejnego zestawu kart: przy kilku zaleglych awansach faza zostaje
+  // "levelup", a poziom w HUD juz sie nie zmienia - bez tego licznika karty
+  // nastepnego zestawu bylyby od razu aktywne i szybki dwuklik wybieral dwie
+  const [offerSeq, setOfferSeq] = useState(0);
+  // ref, bo drugi klik moze przyjsc, zanim React zdazy przerenderowac disabled
+  const armedRef = useRef(false);
   const settingsRef = useRef(settings);
   const recordsRef = useRef(records);
 
@@ -242,6 +248,7 @@ const Kwarantanna = () => {
 
   const handlePhase = useCallback((p: Phase, s: RunStats | null) => {
     setPhase(p);
+    if (p === "levelup") setOfferSeq((n) => n + 1);
     if (!s) return;
     setStats(s);
     // rekordy przez ref, nie przez updater setState - updater musi byc czysty
@@ -282,14 +289,24 @@ const Kwarantanna = () => {
   // karty awansu aktywne dopiero po chwili - zeby klikniecie/klawisz z rozgrywki
   // nie wybral karty, ktorej gracz nawet nie zdazyl przeczytac
   useEffect(() => {
-    if (phase !== "levelup") {
-      setCardsArmed(false);
-      return;
-    }
+    armedRef.current = false;
     setCardsArmed(false);
-    const t = setTimeout(() => setCardsArmed(true), 350);
+    if (phase !== "levelup") return;
+    const t = setTimeout(() => {
+      armedRef.current = true;
+      setCardsArmed(true);
+    }, 350);
     return () => clearTimeout(t);
-  }, [phase, hud?.level]);
+  }, [phase, offerSeq]);
+
+  const pickCard = useCallback((i: number) => {
+    // klawisz 3 przy dwoch kartach nie moze rozbroic dialogu na stale
+    if (!armedRef.current || !clientRef.current?.game.offers[i]) return;
+    armedRef.current = false;
+    setCardsArmed(false);
+    blurActive();
+    clientRef.current?.choose(i);
+  }, []);
 
   const offers = phase === "levelup" ? clientRef.current?.game.offers ?? [] : [];
 
@@ -300,11 +317,11 @@ const Kwarantanna = () => {
       if (!c) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (phase === "levelup" && cardsArmed) {
+      if (phase === "levelup") {
         const n = CARD_KEYS[e.code];
         if (n !== undefined) {
           e.preventDefault();
-          c.choose(n);
+          pickCard(n);
         }
       } else if ((phase === "menu" || phase === "dead") && e.code === "Enter") {
         e.preventDefault();
@@ -314,7 +331,7 @@ const Kwarantanna = () => {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, cardsArmed]);
+  }, [phase, pickCard]);
 
   const start = () => {
     setStats(null);
@@ -565,10 +582,7 @@ const Kwarantanna = () => {
                         key={`${o.id}-${i}`}
                         type="button"
                         disabled={!cardsArmed}
-                        onClick={() => {
-                          blurActive();
-                          clientRef.current?.choose(i);
-                        }}
+                        onClick={() => pickCard(i)}
                         className={`w-full text-left flex items-center gap-3 rounded-[3px] border p-2 bg-white hover:bg-[#fff7d6] hover:border-[#e5a01a] transition-colors disabled:opacity-70 ${
                           o.kind === "evo" ? "border-amber-500 ring-2 ring-amber-300" : "border-[#7a8aa6]"
                         }`}
