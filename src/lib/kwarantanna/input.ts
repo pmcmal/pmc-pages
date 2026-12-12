@@ -123,6 +123,10 @@ export class InputController {
   private readonly onPointerDown = (e: PointerEvent): void => {
     this.cb.onGesture();
     if (!this.active) return;
+    // Przyciski HUD-u (pauza, ZRYW) maja wlasna obsluge. stopPropagation w
+    // React nic tu nie da - ten natywny nasluch na wrapperze odpala sie przed
+    // delegacja Reacta na korzeniu, wiec pauza robila przy okazji zryw.
+    if (e.target instanceof Element && e.target.closest("button")) return;
     if (e.pointerType !== "mouse") this.touchUsed = true;
     const rect = this.el.getBoundingClientRect();
     const lx = e.clientX - rect.left;
