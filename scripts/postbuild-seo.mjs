@@ -7,8 +7,10 @@
 // to nie jest SSR - tylko poprawna glowka i tresc dla botow bez JS.
 //
 // Vercel najpierw sprawdza system plikow, a dopiero potem stosuje rewrite
-// z vercel.json, wiec /blog/<slug> trafia w dist/blog/<slug>/index.html,
-// a wszystko inne (nieznany slug, szkic) dalej spada do SPA.
+// z vercel.json. Zeby nie polegac na tym, czy /blog/<slug> (bez ukosnika)
+// trafi w katalogowy index.html, vercel.json ma jawne rewrite /blog i
+// /blog/:slug na te pliki. Nieznany slug albo szkic nie ma pliku -> Vercel
+// zwraca 404 z dist/404.html, czyli ta sama SPA (pokaze "nie znaleziono wpisu").
 //
 // Celowo bez zaleznosci - czyste node:fs, zeby dzialalo w CI bez instalacji.
 
@@ -261,6 +263,8 @@ for (const post of posts) {
 }
 mkdirSync(join(DIST, "blog"), { recursive: true });
 writeFileSync(join(DIST, "blog", "index.html"), buildBlogListShell(template, posts));
+// Strona 404 Vercela = SPA (status 404, bez indeksowania).
+writeFileSync(join(DIST, "404.html"), addToHead(template, '<meta name="robots" content="noindex" />'));
 
 console.log(
   `postbuild-seo: sitemap.xml (${3 + appPaths.length + posts.length} URL), rss.xml (${posts.length} wpisow), ${posts.length + 1} skorup HTML w dist/blog/`,
