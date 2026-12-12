@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Languages, Moon, Sun } from "lucide-react";
 import { runThemeTransition } from "@/hooks/use-visual-theme";
 import { ThemeBackdrop } from "@/components/ThemeBackdrop";
-import { ThemePicker } from "@/components/ThemePicker";
+import { ThemePickerSlot } from "@/components/ThemePickerSlot";
 
 // Kontrolki w prawym gornym rogu kazdej podstrony. Kolory biora z tokenow
 // motywu (.site-chrome-btn w themes.css), wiec pasuja do kazdego motywu,
@@ -49,7 +49,7 @@ export const SiteControls = () => {
         >
           {isDark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
         </button>
-        <ThemePicker />
+        <ThemePickerSlot />
       </div>
     </>
   );

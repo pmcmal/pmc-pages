@@ -1,10 +1,13 @@
-import { useRef, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { useTheme } from "next-themes";
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useVisualTheme, type TransitionOrigin } from "@/hooks/use-visual-theme";
 import { PICKER_TEXT, getVisualTheme, localize, type VisualThemeDef } from "@/lib/themes";
+import { ensureAllThemeFonts } from "@/lib/theme-fonts";
+import { preloadAllBackdrops } from "@/lib/backdrop-loaders";
+import { ThemePickerTrigger } from "@/components/ThemePickerTrigger";
 
 // Srodek przycisku jako punkt startu animacji - dla klawiatury (clientX = 0)
 // i dla klikniec, zeby kolo zawsze wychodzilo z kafelka, ktory wybrano.
@@ -33,7 +36,10 @@ const Preview = ({ theme, dark, variant }: { theme: VisualThemeDef; dark: boolea
   </span>
 );
 
-export const ThemePicker = () => {
+// Ladowany leniwie przez ThemePickerSlot (dopiero po kliknieciu), stad
+// sterowanie open/onOpenChange z zewnatrz - pierwsze klikniecie ma od razu
+// otworzyc popover.
+export const ThemePicker = ({ open, onOpenChange }: { open?: boolean; onOpenChange?: (open: boolean) => void }) => {
   const { i18n } = useTranslation();
   const lang = i18n.language;
   const { resolvedTheme } = useTheme();
@@ -41,7 +47,14 @@ export const ThemePicker = () => {
   const { visualTheme, variant, themes, setVisualTheme, setThemeVariant } = useVisualTheme();
   const gridRef = useRef<HTMLDivElement | null>(null);
   const current = getVisualTheme(visualTheme);
-  const [c1, c2, c3] = current.swatches;
+
+  // Podglady w siatce rysuja sie krojami wszystkich motywow, a wybor motywu
+  // przelacza tlo w srodku View Transition (flushSync) - kroje i warstwy tla
+  // dociagamy wiec juz przy otwarciu pickera, zanim ktos cokolwiek kliknie.
+  useEffect(() => {
+    ensureAllThemeFonts();
+    preloadAllBackdrops();
+  }, []);
 
   // Strzalki przesuwaja fokus po siatce (Tab nadal przechodzi normalnie).
   // Wybor dopiero Enterem/Spacja, bo kazda zmiana motywu to animacja calej
@@ -63,20 +76,9 @@ export const ThemePicker = () => {
   };
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="site-chrome-btn"
-          aria-label={localize(PICKER_TEXT.open, lang)}
-          title={`${localize(PICKER_TEXT.title, lang)}: ${localize(current.name, lang)}`}
-        >
-          <span
-            className="theme-swatch-ring"
-            style={{ background: `conic-gradient(from 200deg, ${c1}, ${c2}, ${c3}, ${c1})` }}
-            aria-hidden
-          />
-        </button>
+        <ThemePickerTrigger />
       </PopoverTrigger>
       <PopoverContent
         align="end"

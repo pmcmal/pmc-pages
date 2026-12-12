@@ -8,6 +8,7 @@ import {
   normalizeVisualTheme,
   type VisualThemeId,
 } from "@/lib/themes";
+import { ensureThemeFonts } from "@/lib/theme-fonts";
 
 // Motyw wizualny (paleta + kroje + dekoracje) jest niezalezny od jasny/ciemny
 // z next-themes. Trzymamy go w zwyklym module (a nie w kontekscie), bo
@@ -58,6 +59,7 @@ function syncDom() {
   root.classList.toggle("y2k", current === "y2k");
   if (currentVariant) root.setAttribute("data-theme-variant", currentVariant);
   else root.removeAttribute("data-theme-variant");
+  ensureThemeFonts(current);
   updateMetaThemeColor();
 }
 
