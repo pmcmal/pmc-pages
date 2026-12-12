@@ -3,27 +3,52 @@ Allow: /
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
+Disallow: /laboratorium-sluchawek
+Disallow: /kalkulator-elektronika
+Disallow: /obwod
+Disallow: /komiwojazer
+Disallow: /automat-perkusyjny
 
 User-agent: Bingbot
 Allow: /
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
+Disallow: /laboratorium-sluchawek
+Disallow: /kalkulator-elektronika
+Disallow: /obwod
+Disallow: /komiwojazer
+Disallow: /automat-perkusyjny
 
 User-agent: Twitterbot
 Allow: /
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
+Disallow: /laboratorium-sluchawek
+Disallow: /kalkulator-elektronika
+Disallow: /obwod
+Disallow: /komiwojazer
+Disallow: /automat-perkusyjny
 
 User-agent: facebookexternalhit
 Allow: /
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
+Disallow: /laboratorium-sluchawek
+Disallow: /kalkulator-elektronika
+Disallow: /obwod
+Disallow: /komiwojazer
+Disallow: /automat-perkusyjny
 
 User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
+Disallow: /laboratorium-sluchawek
+Disallow: /kalkulator-elektronika
+Disallow: /obwod
+Disallow: /komiwojazer
+Disallow: /automat-perkusyjny

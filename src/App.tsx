@@ -26,6 +26,11 @@ const DetectiveGame = lazy(() => import("./pages/DetectiveGame"));
 const Tools = lazy(() => import("./pages/Tools"));
 const QuoteCalendar = lazy(() => import("./pages/QuoteCalendar"));
 const Gallery = lazy(() => import("./pages/Gallery"));
+const HeadphoneLab = lazy(() => import("./pages/HeadphoneLab"));
+const ElectronicsCalc = lazy(() => import("./pages/ElectronicsCalc"));
+const CircuitGame = lazy(() => import("./pages/CircuitGame"));
+const TspEvolution = lazy(() => import("./pages/TspEvolution"));
+const DrumMachine = lazy(() => import("./pages/DrumMachine"));
 
 const queryClient = new QueryClient();
 
@@ -58,6 +63,11 @@ const App = () => (
               <Route path="/narzedzia" element={<Tools />} />
               <Route path="/kalendarz-cytatow" element={<QuoteCalendar />} />
               <Route path="/galeria" element={<Gallery />} />
+              <Route path="/laboratorium-sluchawek" element={<HeadphoneLab />} />
+              <Route path="/kalkulator-elektronika" element={<ElectronicsCalc />} />
+              <Route path="/obwod" element={<CircuitGame />} />
+              <Route path="/komiwojazer" element={<TspEvolution />} />
+              <Route path="/automat-perkusyjny" element={<DrumMachine />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
