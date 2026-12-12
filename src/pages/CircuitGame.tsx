@@ -71,7 +71,10 @@ const DAILY_KEY = "obwod-dzienne-v1";
 const readJson = <T,>(key: string, fallback: T): T => {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    // "null" albo liczba w storage (reczna edycja, stara wersja) wywalilaby
+    // pozniej bests[id] - bierzemy tylko zwykly obiekt
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as T) : fallback;
   } catch {
     return fallback;
   }
