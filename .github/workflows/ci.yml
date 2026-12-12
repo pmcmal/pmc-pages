@@ -21,6 +21,8 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec tsc --noEmit
+      # Sam "tsc --noEmit" na glownym tsconfig.json nic nie sprawdza (files: [] + references),
+      # wiec bledy typow przechodzily niezauwazone - trzeba wskazac projekty wprost.
+      - run: pnpm exec tsc --noEmit -p tsconfig.app.json && pnpm exec tsc --noEmit -p tsconfig.node.json
       - run: pnpm lint
       - run: pnpm build
