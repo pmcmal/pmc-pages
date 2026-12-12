@@ -9,6 +9,7 @@ Disallow: /obwod
 Disallow: /komiwojazer
 Disallow: /automat-perkusyjny
 Disallow: /kwarantanna
+Disallow: /zegar-literacki
 
 User-agent: Bingbot
 Allow: /
@@ -21,6 +22,7 @@ Disallow: /obwod
 Disallow: /komiwojazer
 Disallow: /automat-perkusyjny
 Disallow: /kwarantanna
+Disallow: /zegar-literacki
 
 User-agent: Twitterbot
 Allow: /
@@ -33,6 +35,7 @@ Disallow: /obwod
 Disallow: /komiwojazer
 Disallow: /automat-perkusyjny
 Disallow: /kwarantanna
+Disallow: /zegar-literacki
 
 User-agent: facebookexternalhit
 Allow: /
@@ -45,6 +48,7 @@ Disallow: /obwod
 Disallow: /komiwojazer
 Disallow: /automat-perkusyjny
 Disallow: /kwarantanna
+Disallow: /zegar-literacki
 
 User-agent: *
 Allow: /
@@ -57,3 +61,4 @@ Disallow: /obwod
 Disallow: /komiwojazer
 Disallow: /automat-perkusyjny
 Disallow: /kwarantanna
+Disallow: /zegar-literacki

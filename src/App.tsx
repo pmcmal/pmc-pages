@@ -32,6 +32,7 @@ const CircuitGame = lazy(() => import("./pages/CircuitGame"));
 const TspEvolution = lazy(() => import("./pages/TspEvolution"));
 const DrumMachine = lazy(() => import("./pages/DrumMachine"));
 const Kwarantanna = lazy(() => import("./pages/Kwarantanna"));
+const LiteraryClock = lazy(() => import("./pages/LiteraryClock"));
 
 const queryClient = new QueryClient();
 
@@ -70,6 +71,7 @@ const App = () => (
               <Route path="/komiwojazer" element={<TspEvolution />} />
               <Route path="/automat-perkusyjny" element={<DrumMachine />} />
               <Route path="/kwarantanna" element={<Kwarantanna />} />
+              <Route path="/zegar-literacki" element={<LiteraryClock />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

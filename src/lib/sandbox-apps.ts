@@ -52,4 +52,10 @@ export const sandboxApps: SandboxApp[] = [
     description: "Survival w stylu retro: jako antywirus bronisz pulpitu przed falami wirusów. Ulepszenia, bossowie, 15 minut do wygranej.",
     path: "/kwarantanna",
   },
+  {
+    key: "zegar-literacki",
+    title: "Polski zegar literacki",
+    description: "Co minutę cytat z polskiej prozy (Wolne Lektury), w którym pada aktualna godzina. Tryb kiosku i pełny ekran.",
+    path: "/zegar-literacki",
+  },
 ];
