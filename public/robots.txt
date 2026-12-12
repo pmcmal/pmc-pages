@@ -67,3 +67,5 @@ Disallow: /komiwojazer
 Disallow: /automat-perkusyjny
 Disallow: /kwarantanna
 Disallow: /zegar-literacki
+
+Sitemap: https://pmcmalec.vercel.app/sitemap.xml
