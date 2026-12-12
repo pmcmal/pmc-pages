@@ -8,6 +8,7 @@ Disallow: /kalkulator-elektronika
 Disallow: /obwod
 Disallow: /komiwojazer
 Disallow: /automat-perkusyjny
+Disallow: /kwarantanna
 
 User-agent: Bingbot
 Allow: /
@@ -19,6 +20,7 @@ Disallow: /kalkulator-elektronika
 Disallow: /obwod
 Disallow: /komiwojazer
 Disallow: /automat-perkusyjny
+Disallow: /kwarantanna
 
 User-agent: Twitterbot
 Allow: /
@@ -30,6 +32,7 @@ Disallow: /kalkulator-elektronika
 Disallow: /obwod
 Disallow: /komiwojazer
 Disallow: /automat-perkusyjny
+Disallow: /kwarantanna
 
 User-agent: facebookexternalhit
 Allow: /
@@ -41,6 +44,7 @@ Disallow: /kalkulator-elektronika
 Disallow: /obwod
 Disallow: /komiwojazer
 Disallow: /automat-perkusyjny
+Disallow: /kwarantanna
 
 User-agent: *
 Allow: /
@@ -52,3 +56,4 @@ Disallow: /kalkulator-elektronika
 Disallow: /obwod
 Disallow: /komiwojazer
 Disallow: /automat-perkusyjny
+Disallow: /kwarantanna

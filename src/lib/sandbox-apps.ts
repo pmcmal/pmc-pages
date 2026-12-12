@@ -46,4 +46,10 @@ export const sandboxApps: SandboxApp[] = [
     description: "16-krokowy sekwencer z syntezowanymi dźwiękami, swingiem, linkiem do wzoru i eksportem WAV.",
     path: "/automat-perkusyjny",
   },
+  {
+    key: "kwarantanna",
+    title: "Kwarantanna — gra",
+    description: "Survival w stylu retro: jako antywirus bronisz pulpitu przed falami wirusów. Ulepszenia, bossowie, 15 minut do wygranej.",
+    path: "/kwarantanna",
+  },
 ];
