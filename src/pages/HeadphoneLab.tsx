@@ -1045,7 +1045,7 @@ const PowerTab = () => {
         ? voltageFromPower(parseNum(pRaw), parseNum(rRaw))
         : NaN;
   const dap =
-    headphoneOk && isPositive(vOpen) ? dapPerformance(vOpen, Number.isFinite(zo) ? zo : 0, z, sMw, spl) : null;
+    headphoneOk && isPositive(vOpen) ? dapPerformance(vOpen, isPositive(zo) ? zo : 0, z, sMw, spl) : null;
   const verdict = dap ? headroomVerdict(dap.headroomDb) : null;
   const ratedLoad = parseNum(rRaw);
 
