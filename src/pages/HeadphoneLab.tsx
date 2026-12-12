@@ -134,14 +134,20 @@ class AudioEngine {
       const Ctor =
         window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return null;
-      const ctx = new Ctor();
+      let ctx: AudioContext;
+      try {
+        ctx = new Ctor();
+      } catch {
+        // limit kontekstow albo polityka przegladarki - testy po prostu nie zagraja
+        return null;
+      }
       const master = ctx.createGain();
       master.gain.value = dbToGain(this.levelDb);
       master.connect(ctx.destination);
       this.ctx = ctx;
       this.master = master;
     }
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => undefined);
     return this.ctx;
   }
 
@@ -231,7 +237,7 @@ class AudioEngine {
     this.ctx = null;
     this.master = null;
     this.noise = null;
-    if (ctx) void ctx.close();
+    if (ctx) void ctx.close().catch(() => undefined);
   }
 
   /** Krotki impuls na wybranych kanalach; r = -1 oznacza odwrocona polaryzacje prawego kanalu. */

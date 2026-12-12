@@ -613,7 +613,12 @@ export class DrumEngine {
       const AC: typeof AudioContext | undefined =
         window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AC) return null;
-      this.ctx = new AC({ latencyHint: "interactive" });
+      try {
+        this.ctx = new AC({ latencyHint: "interactive" });
+      } catch {
+        // np. limit jednoczesnych kontekstow - strona pokaze "brak Web Audio"
+        return null;
+      }
       this.graph = createGraph(this.ctx);
       if (this.mix) applyMix(this.graph, this.mix, false);
     }
