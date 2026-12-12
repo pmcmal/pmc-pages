@@ -1,5 +1,5 @@
 import type { ElementType, MouseEvent as ReactMouseEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -21,6 +21,8 @@ import {
   Calendar,
   Wrench,
   FlaskConical,
+  Search,
+  X,
 } from "lucide-react";
 import { SiteControls } from "@/components/SiteControls";
 import { PMCLogo } from "@/components/PMCLogo";
@@ -29,6 +31,7 @@ import { getAllPosts, getPostTranslation, type BlogPost } from "@/lib/blog";
 import { fetchWeatherTile, instantInfo, type LiveInfo } from "@/lib/tile-live";
 import { useTranslatedBlogFields } from "@/hooks/use-blog-translation";
 import { sandboxApps } from "@/lib/sandbox-apps";
+import { PROJECT_TAG_ORDER, tagsFor, type ProjectTag } from "@/lib/project-tags";
 
 const BlogBarItem = ({ post }: { post: BlogPost }) => {
   const { title, isTranslating } = useTranslatedBlogFields(
@@ -84,6 +87,34 @@ const projectsMeta: ProjectMeta[] = [
   { key: "kalendarzCytatow", path: "/kalendarz-cytatow", icon: Calendar, accent: "text-rose-500 bg-rose-500/10", bar: "bg-rose-500", category: "ai" },
   { key: "narzedzia", path: "/narzedzia", icon: Wrench, accent: "text-orange-500 bg-orange-500/10", bar: "bg-orange-500", category: "other" },
 ];
+
+// Filtry na stronie glownej. Wybor (tag + fraza) trzymamy w sessionStorage:
+// powrot z podstrony przyciskiem "wstecz" zostawia liste tak, jak byla, ale
+// nowa karta / nowe wejscie zaczyna od "Wszystko".
+type FilterTag = "all" | ProjectTag;
+const FILTER_KEY = "pmc-home-filter";
+const FILTER_LABEL: Record<FilterTag, string> = {
+  all: "index.filterAll",
+  ai: "index.filterAi",
+  tools: "index.filterTools",
+  games: "index.filterGames",
+  audio: "index.filterAudio",
+};
+
+function readFilter(): { tag: FilterTag; query: string } {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(FILTER_KEY) ?? "null") as { tag?: string; query?: string } | null;
+    const tag = raw?.tag && (raw.tag === "all" || (PROJECT_TAG_ORDER as readonly string[]).includes(raw.tag)) ? (raw.tag as FilterTag) : "all";
+    return { tag, query: typeof raw?.query === "string" ? raw.query.slice(0, 100) : "" };
+  } catch {
+    return { tag: "all", query: "" };
+  }
+}
+
+// Bez wielkosci liter i bez polskich znakow, zeby "zrodlo" znalazlo "Źródło".
+function normalize(text: string): string {
+  return text.toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
 
 const MAGNIFY_RADIUS = 220;
 const MAGNIFY_MAX_SCALE = 1.06;
@@ -201,8 +232,24 @@ const Index = () => {
     title: t(`projects.${p.key}.title`),
     description: t(`projects.${p.key}.description`),
   }));
-  const aiProjects = projects.filter((p) => p.category === "ai");
-  const otherProjects = projects.filter((p) => p.category === "other");
+  const [filter, setFilter] = useState(readFilter);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(FILTER_KEY, JSON.stringify(filter));
+    } catch {
+      /* storage niedostepny - filtr dziala do odswiezenia */
+    }
+  }, [filter]);
+
+  const needle = useMemo(() => normalize(filter.query.trim()), [filter.query]);
+  const visible = projects.filter(
+    (p) =>
+      (filter.tag === "all" || tagsFor(p.key, p.category).includes(filter.tag)) &&
+      (!needle || normalize(`${p.title} ${p.description}`).includes(needle)),
+  );
+  const aiProjects = visible.filter((p) => p.category === "ai");
+  const otherProjects = visible.filter((p) => p.category === "other");
+  const filtersActive = filter.tag !== "all" || needle !== "";
 
   // Zywe paski na kafelkach. Wszystko poza pogoda liczy sie od razu, bez
   // zadnego zapytania - przyklady losuja sie raz na wejscie, a rekordy
@@ -266,19 +313,73 @@ const Index = () => {
           )}
         </div>
 
-        <section className="mb-10">
-          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-4">
-            <Sparkles className="w-4 h-4" /> {t("index.sectionAi")}
-          </h2>
-          <ProjectGrid items={aiProjects} openLabel={t("index.open")} live={live} />
-        </section>
+        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div role="group" aria-label={t("index.filterLabel")} className="flex flex-wrap gap-2">
+            {(["all", ...PROJECT_TAG_ORDER] as FilterTag[]).map((tag) => {
+              const active = filter.tag === tag;
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setFilter((f) => ({ ...f, tag }))}
+                  className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
+                    active
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-muted-foreground hover:text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {t(FILTER_LABEL[tag])}
+                </button>
+              );
+            })}
+          </div>
+          <label className="relative block w-full sm:w-64">
+            <span className="sr-only">{t("index.searchPlaceholder")}</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <input
+              type="search"
+              value={filter.query}
+              maxLength={100}
+              onChange={(e) => setFilter((f) => ({ ...f, query: e.target.value }))}
+              placeholder={t("index.searchPlaceholder")}
+              className="h-9 w-full rounded-full border border-border bg-card pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            />
+          </label>
+        </div>
 
-        <section>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-4">
-            {t("index.sectionOther")}
-          </h2>
-          <ProjectGrid items={otherProjects} openLabel={t("index.open")} live={live} />
-        </section>
+        {aiProjects.length > 0 && (
+          <section className="mb-10">
+            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-4">
+              <Sparkles className="w-4 h-4" /> {t("index.sectionAi")}
+            </h2>
+            <ProjectGrid items={aiProjects} openLabel={t("index.open")} live={live} />
+          </section>
+        )}
+
+        {otherProjects.length > 0 && (
+          <section>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-4">
+              {t("index.sectionOther")}
+            </h2>
+            <ProjectGrid items={otherProjects} openLabel={t("index.open")} live={live} />
+          </section>
+        )}
+
+        {visible.length === 0 && (
+          <div className="rounded-xl border border-dashed border-border px-5 py-10 text-center text-muted-foreground">
+            <p>{t("index.noResults")}</p>
+            {filtersActive && (
+              <button
+                type="button"
+                onClick={() => setFilter({ tag: "all", query: "" })}
+                className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline underline-offset-2"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden /> {t("index.clearFilters")}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Dyskretny odnosnik do publicznej piaskownicy - bez kafelka, zeby nie
             mieszac eksperymentow w becie z gotowymi projektami. */}
