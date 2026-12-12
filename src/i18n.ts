@@ -14,6 +14,8 @@ const resources = {
         themeToggle: "Przełącz motyw",
         langToggle: "Zmień język",
         allProjects: "Wszystkie projekty",
+        labLink: "Laboratorium",
+        labLinkDesc: "Eksperymenty w wersji beta - przetestuj, zanim trafią tutaj.",
       },
       blogBar: {
         title: "Blog",
@@ -38,6 +40,7 @@ const resources = {
       footer: {
         createdBy: "Stworzył Paweł Malec ®",
         support: "Jeśli chcesz mnie wesprzeć",
+        sandbox: "Piaskownica",
       },
       notFound: {
         title: "404",
@@ -52,6 +55,15 @@ const resources = {
         backToBlog: "Wróć do bloga",
         backLink: "← Blog",
       },
+      lab: {
+        title: "Laboratorium",
+        subtitle: "Eksperymenty, które już działają, ale jeszcze nie trafiły na stronę główną. Testuj śmiało i daj znać, co poprawić.",
+        beta: "beta",
+        open: "Otwórz",
+        feedback: "Zgłoś uwagę",
+        empty: "Na razie pusto - wszystkie eksperymenty trafiły już na stronę główną.",
+        note: "Wersje beta mogą się zmieniać z dnia na dzień. „Zgłoś uwagę” otwiera nowe zgłoszenie na GitHubie (potrzebne konto GitHub).",
+      },
     },
   },
   en: {
@@ -65,6 +77,8 @@ const resources = {
         themeToggle: "Toggle theme",
         langToggle: "Change language",
         allProjects: "All projects",
+        labLink: "Lab",
+        labLinkDesc: "Beta experiments - try them out before they land here.",
       },
       blogBar: {
         title: "Blog",
@@ -89,6 +103,7 @@ const resources = {
       footer: {
         createdBy: "Built by Paweł Malec ®",
         support: "If you'd like to support me",
+        sandbox: "Sandbox",
       },
       notFound: {
         title: "404",
@@ -102,6 +117,15 @@ const resources = {
         notFoundTitle: "Post not found",
         backToBlog: "Back to blog",
         backLink: "← Blog",
+      },
+      lab: {
+        title: "Lab",
+        subtitle: "Experiments that already work but haven't made it to the home page yet. Try them and tell me what to improve.",
+        beta: "beta",
+        open: "Open",
+        feedback: "Report an issue",
+        empty: "Nothing here right now - every experiment has made it to the home page.",
+        note: "Beta versions may change from day to day. \"Report an issue\" opens a new GitHub issue (a GitHub account is required).",
       },
     },
   },

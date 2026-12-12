@@ -20,6 +20,7 @@ import {
   Gamepad2,
   Calendar,
   Wrench,
+  FlaskConical,
 } from "lucide-react";
 import { SiteControls } from "@/components/SiteControls";
 import { PMCLogo } from "@/components/PMCLogo";
@@ -27,6 +28,7 @@ import { PageFooter } from "@/components/PageFooter";
 import { getAllPosts, getPostTranslation, type BlogPost } from "@/lib/blog";
 import { fetchWeatherTile, instantInfo, type LiveInfo } from "@/lib/tile-live";
 import { useTranslatedBlogFields } from "@/hooks/use-blog-translation";
+import { sandboxApps } from "@/lib/sandbox-apps";
 
 const BlogBarItem = ({ post }: { post: BlogPost }) => {
   const { title, isTranslating } = useTranslatedBlogFields(
@@ -277,6 +279,25 @@ const Index = () => {
           </h2>
           <ProjectGrid items={otherProjects} openLabel={t("index.open")} live={live} />
         </section>
+
+        {/* Dyskretny odnosnik do publicznej piaskownicy - bez kafelka, zeby nie
+            mieszac eksperymentow w becie z gotowymi projektami. */}
+        {sandboxApps.length > 0 && (
+          <Link
+            to="/laboratorium"
+            className="group mt-10 flex items-center gap-3 rounded-xl border border-dashed border-border px-5 py-4 text-sm text-muted-foreground hover:text-foreground hover:border-primary/50 transition-colors"
+          >
+            <FlaskConical className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+            <span className="flex-grow">
+              <span className="font-semibold text-foreground">{t("index.labLink")}</span>{" "}
+              <span className="rounded-full bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                {sandboxApps.length} beta
+              </span>{" "}
+              <span className="block sm:inline mt-1 sm:mt-0">{t("index.labLinkDesc")}</span>
+            </span>
+            <ArrowRight className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </Link>
+        )}
 
         <div className="mt-16">
           <PageFooter />

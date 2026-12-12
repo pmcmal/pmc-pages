@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 export const PageFooter = () => {
@@ -22,7 +23,12 @@ export const PageFooter = () => {
           className="text-primary hover:underline underline-offset-2"
         >
           GitHub
-        </a>
+        </a>{" "}
+        ·{" "}
+        {/* Piaskownica = publiczna lista eksperymentow (beta) pod /laboratorium. */}
+        <Link to="/laboratorium" className="text-primary hover:underline underline-offset-2">
+          {t("footer.sandbox")}
+        </Link>
       </div>
       <div>
         {t("footer.support")}{" "}

@@ -1,5 +1,6 @@
 User-agent: Googlebot
 Allow: /
+Allow: /laboratorium$
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
@@ -13,6 +14,7 @@ Disallow: /zegar-literacki
 
 User-agent: Bingbot
 Allow: /
+Allow: /laboratorium$
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
@@ -26,6 +28,7 @@ Disallow: /zegar-literacki
 
 User-agent: Twitterbot
 Allow: /
+Allow: /laboratorium$
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
@@ -39,6 +42,7 @@ Disallow: /zegar-literacki
 
 User-agent: facebookexternalhit
 Allow: /
+Allow: /laboratorium$
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
@@ -52,6 +56,7 @@ Disallow: /zegar-literacki
 
 User-agent: *
 Allow: /
+Allow: /laboratorium$
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
