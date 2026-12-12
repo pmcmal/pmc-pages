@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 interface GalleryPhoto {
   name: string;
@@ -22,6 +23,7 @@ function titleFromFilename(name: string): string {
 }
 
 const Gallery = () => {
+  useProjectPageTitle("galeria", "Galeria kolekcji");
   const [photos, setPhotos] = useState<GalleryPhoto[]>([]);
   const [loading, setLoading] = useState(true);
   const [lightbox, setLightbox] = useState<number | null>(null);

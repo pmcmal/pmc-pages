@@ -30,6 +30,7 @@ import {
   rotateMask,
   type Puzzle,
 } from "@/lib/circuit-game";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 // ---------------------------------------------------------------- poziomy
 
@@ -288,6 +289,7 @@ interface WinInfo {
 }
 
 const CircuitGame = () => {
+  useProjectPageTitle("obwod", "Obwód");
   const [game, setGame] = useState<Game>(initialGame);
   const [cursor, setCursor] = useState(() => game.puzzle.battery);
   const [kbActive, setKbActive] = useState(false);

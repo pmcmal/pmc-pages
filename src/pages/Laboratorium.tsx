@@ -16,6 +16,7 @@ import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter";
 import { sandboxApps, type SandboxApp } from "@/lib/sandbox-apps";
+import { usePageTitle } from "@/hooks/use-page-title";
 
 // Publiczna wersja piaskownicy z panelu admina. Lista idzie wprost z
 // sandbox-apps.ts, wiec apka znika stad sama, gdy promote-sandbox-app
@@ -114,6 +115,7 @@ const LabCard = ({ app }: { app: SandboxApp }) => {
 
 const Laboratorium = () => {
   const { t } = useTranslation();
+  usePageTitle(t("lab.title"));
 
   return (
     <div className="min-h-screen bg-background text-foreground">

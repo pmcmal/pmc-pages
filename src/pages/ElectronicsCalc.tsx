@@ -57,6 +57,7 @@ import {
   type OhmKey,
   type ResistorBands,
 } from "@/lib/electronics-calc";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 type Tab = "paski" | "led" | "dzielnik" | "555" | "ohm";
 
@@ -1139,6 +1140,7 @@ const OhmTool = () => {
 // ---------------------------------------------------------------- strona
 
 const ElectronicsCalc = () => {
+  useProjectPageTitle("kalkulatorElektronika", "Kalkulator elektronika");
   const [tab, setTab] = useState<Tab>("paski");
 
   return (

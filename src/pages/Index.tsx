@@ -32,6 +32,7 @@ import { fetchWeatherTile, instantInfo, type LiveInfo } from "@/lib/tile-live";
 import { useTranslatedBlogFields } from "@/hooks/use-blog-translation";
 import { sandboxApps } from "@/lib/sandbox-apps";
 import { PROJECT_TAG_ORDER, tagsFor, type ProjectTag } from "@/lib/project-tags";
+import { usePageTitle } from "@/hooks/use-page-title";
 
 const BlogBarItem = ({ post }: { post: BlogPost }) => {
   const { title, isTranslating } = useTranslatedBlogFields(
@@ -223,6 +224,7 @@ const ProjectGrid = ({
 };
 
 const Index = () => {
+  usePageTitle();
   const { t, i18n } = useTranslation();
   const [blogOpen, setBlogOpen] = useState(true);
   const posts = getAllPosts();

@@ -35,6 +35,7 @@ import {
   type GaParams,
   type MutationKind,
 } from "@/lib/tsp-evolution";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 // ---------------------------------------------------------------- stale
 
@@ -421,6 +422,7 @@ const Section = ({ title, children }: { title: string; children: ReactNode }) =>
 // ---------------------------------------------------------------- strona
 
 const TspEvolution = () => {
+  useProjectPageTitle("komiwojazer", "Komiwojażer");
   const simRef = useRef<Sim | null>(null);
   if (!simRef.current) {
     simRef.current = {

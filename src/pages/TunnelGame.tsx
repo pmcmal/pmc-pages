@@ -6,6 +6,7 @@ import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter";
 import { TunnelGame as Engine, type TunnelState } from "@/lib/tunnel-engine";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 type Mode = "auto" | "pc" | "touch";
 type Phase = "intro" | "playing" | "crashed";
@@ -29,6 +30,7 @@ const INITIAL_STATE: TunnelState = {
 };
 
 const TunnelGame = () => {
+  useProjectPageTitle("tunel");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<Engine | null>(null);

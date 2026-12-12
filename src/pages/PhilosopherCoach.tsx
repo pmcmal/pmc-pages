@@ -13,8 +13,10 @@ import { PhilosopherLogo } from "@/components/PhilosopherLogo";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 const PhilosopherCoach = () => {
+  useProjectPageTitle("philosopher");
   const [problem, setProblem] = useState<string>("");
   const [advice, setAdvice] = useState<string>("");
   const [disclaimer, setDisclaimer] = useState<string>("");

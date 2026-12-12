@@ -9,6 +9,7 @@ import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter";
 import { getPostBySlug, getPostTranslation, autoLinkBareDomains } from "@/lib/blog";
 import { useTranslatedBlogFields } from "@/hooks/use-blog-translation";
+import { usePageTitle } from "@/hooks/use-page-title";
 
 const BlogPost = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -19,6 +20,7 @@ const BlogPost = () => {
     post ? { title: post.title, excerpt: post.excerpt, content: post.content } : { title: "", excerpt: "", content: "" },
     slug ? getPostTranslation(slug) : undefined,
   );
+  usePageTitle(post ? title : t("blog.notFoundTitle"));
 
   if (!post) {
     return (

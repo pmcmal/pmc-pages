@@ -5,6 +5,7 @@ import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter";
 import { getAllPosts, getPostTranslation, type BlogPost } from "@/lib/blog";
 import { useTranslatedBlogFields } from "@/hooks/use-blog-translation";
+import { usePageTitle } from "@/hooks/use-page-title";
 
 const BlogListItem = ({ post }: { post: BlogPost }) => {
   const { title, excerpt, isTranslating } = useTranslatedBlogFields(
@@ -32,6 +33,7 @@ const BlogListItem = ({ post }: { post: BlogPost }) => {
 
 const BlogList = () => {
   const { t } = useTranslation();
+  usePageTitle(t("blog.title"));
   const posts = getAllPosts();
 
   return (

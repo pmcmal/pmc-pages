@@ -22,6 +22,7 @@ import {
   Sparkles,
   RotateCcw,
 } from "lucide-react";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 interface ExperienceItem {
   id: string;
@@ -299,6 +300,7 @@ const EducationBlock = ({ data, tpl, headingClass }: { data: CVData; tpl: CVTemp
   );
 
 const CVGenerator = () => {
+  useProjectPageTitle("cvGenerator");
   const [data, setData] = useState<CVData>(emptyData);
   const [skillInput, setSkillInput] = useState("");
   const idCounter = useRef(0);

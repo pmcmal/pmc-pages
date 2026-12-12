@@ -51,6 +51,7 @@ import {
   type SensitivityUnit,
   type Verdict,
 } from "@/lib/headphone-lab";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 type Tab = "kanaly" | "sweep" | "sluch" | "moc" | "karta";
 
@@ -1311,6 +1312,7 @@ const CardTab = () => {
 // ---------------------------------------------------------------- strona
 
 const HeadphoneLab = () => {
+  useProjectPageTitle("laboratoriumSluchawek", "Laboratorium słuchawek");
   const [tab, setTab] = useState<Tab>("kanaly");
   const [engine] = useState(() => new AudioEngine());
   const [acknowledged, setAcknowledged] = useState(false);

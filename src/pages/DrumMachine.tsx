@@ -32,6 +32,7 @@ import {
   type TrackId,
   type Volumes,
 } from "@/lib/drum-synth";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 const SLOT_COUNT = 4;
 const SLOTS_KEY = "pmc-drum-machine-slots-v1";
@@ -138,6 +139,7 @@ interface PaintState {
 }
 
 const DrumMachine = () => {
+  useProjectPageTitle("automatPerkusyjny", "Automat perkusyjny");
   const [initial] = useState(initialSong);
   const [pattern, setPattern] = useState<Pattern>(initial.song.pattern);
   const [bpm, setBpm] = useState(initial.song.bpm);
