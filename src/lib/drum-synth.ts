@@ -667,6 +667,9 @@ export class DrumEngine {
       const t = this.nextBaseTime + swingOffset(this.step, dur, swing);
       scheduleStep(g, pattern, this.step, t, dur);
       this.queue.push({ step: this.step, time: t });
+      // Kolejke zdejmuje petla rAF, ktora w ukrytej karcie stoi - bez limitu
+      // rosla by przez cala sesje grania w tle.
+      if (this.queue.length > 64) this.queue.splice(0, this.queue.length - 64);
       this.nextBaseTime += dur;
       this.step = (this.step + 1) % pattern.length;
     }
