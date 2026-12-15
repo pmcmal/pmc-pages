@@ -7,7 +7,11 @@
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-<img width="1103" height="737" alt="Zrzut ekranu 2026-07-22 144002" src="https://github.com/user-attachments/assets/fd74ec81-6598-4f86-a57e-5155084f7a66" />
+![Strona główna w motywie Synthwave](docs/screenshots/home-synthwave.jpg)
+
+| Aurora | Papier |
+|---|---|
+| ![Motyw Aurora](docs/screenshots/home-aurora.jpg) | ![Motyw Papier](docs/screenshots/home-papier.jpg) |
 
 
 <details>
@@ -23,7 +27,7 @@ written.
 
 | Path | What it is | Needs AI backend |
 |---|---|---|
-| `/` | Home — tiles for every page, theme and language switch | — |
+| `/` | Home — tiles with filters and search, 8 visual themes, language switch | — |
 | `/powershell-generator` | PowerShell script generator | ✅ |
 | `/philosopher-coach` | Philosopher & life coach | ✅ |
 | `/recipe-generator` | Recipe generator | ✅ |
@@ -35,6 +39,12 @@ written.
 | `/short-ai-course` | Short interactive AI course with quiz & simulator | — |
 | `/weather-forecast-ai` | Smart Weather (OpenWeatherMap, simulated fallback) | — |
 | `/portfolio-store` | Terminal-styled demo store | — |
+| `/tunel` | 3D game: fly through gates, touch or WASD | — |
+| `/kwarantanna` | Quarantine — retro survival game: an antivirus defending the desktop | — |
+| `/zegar-literacki` | Literary clock — a quote from Polish prose for every minute | — |
+| `/kalendarz-cytatow` | Quote calendar picked by AI | ✅ |
+| `/narzedzia` | Pocket tools: QR code, passwords, units, text counter | — |
+| `/laboratorium` | Lab — apps still being tested | — |
 | `/admin` | Editor: posts, drafts, sandbox → home page | ✅ (login required) |
 
 ## Stack
@@ -185,7 +195,7 @@ w trakcie pisania.
 
 | Ścieżka | Co to jest | Wymaga backendu AI |
 |---|---|---|
-| `/` | Strona główna — kafelki podstron, przełącznik motywu i języka | — |
+| `/` | Strona główna — kafelki z filtrami i wyszukiwarką, 8 motywów, przełącznik języka | — |
 | `/powershell-generator` | Generator skryptów PowerShell | ✅ |
 | `/philosopher-coach` | Filozof i Coach Życiowy | ✅ |
 | `/recipe-generator` | Generator przepisów kulinarnych | ✅ |
@@ -197,6 +207,12 @@ w trakcie pisania.
 | `/short-ai-course` | Krótki, interaktywny kurs AI z quizem i symulatorem | — |
 | `/weather-forecast-ai` | Inteligentna Pogoda (OpenWeatherMap, z symulowanym fallbackiem) | — |
 | `/portfolio-store` | Demo sklepu WWW w stylu terminala | — |
+| `/tunel` | Gra 3D: lot przez bramki, dotyk albo WSAD | — |
+| `/kwarantanna` | Kwarantanna — gra survival w stylu retro: antywirus broni pulpitu | — |
+| `/zegar-literacki` | Zegar literacki — cytat z polskiej prozy na każdą minutę | — |
+| `/kalendarz-cytatow` | Kalendarz cytatów dobieranych przez AI | ✅ |
+| `/narzedzia` | Drobne narzędzia: kod QR, hasła, jednostki, licznik tekstu | — |
+| `/laboratorium` | Laboratorium — apki w trakcie testów | — |
 | `/admin` | Panel: wpisy, szkice, promowanie z piaskownicy | ✅ (wymaga logowania) |
 
 ## Stack
