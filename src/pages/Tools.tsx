@@ -25,6 +25,7 @@ import {
   textStats,
   type PasswordOptions,
 } from "@/lib/tools";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 type Tab = "qr" | "haslo" | "konwerter" | "tekst";
 
@@ -355,6 +356,7 @@ const TextTool = () => {
 // ---------------------------------------------------------------- strona
 
 const Tools = () => {
+  useProjectPageTitle("narzedzia");
   const [tab, setTab] = useState<Tab>("qr");
 
   return (

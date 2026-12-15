@@ -7,6 +7,7 @@ import { CloudSun, Search, MapPin, Thermometer, Droplet, Wind, Gauge, LineChart,
 import { toast } from "sonner";
 import { SiteHomeButton } from '@/components/SiteHomeButton';
 import { SiteControls } from "@/components/SiteControls";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 // Stałe API
 const API_KEY = import.meta.env.VITE_OPENWEATHERMAP_API_KEY || '';
@@ -140,6 +141,7 @@ const getSimulatedForecastData = (): ForecastData => {
 
 
 const WeatherForecastAI = () => {
+  useProjectPageTitle("weather");
     const [cityInput, setCityInput] = useState<string>('');
     const [weatherData, setWeatherData] = useState<CurrentWeatherData | null>(null);
     const [forecastData, setForecastData] = useState<ForecastData | null>(null);

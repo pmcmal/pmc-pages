@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ShoppingCart, X } from 'lucide-react';
 import { toast } from "sonner";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 interface Product {
     id: string;
@@ -55,6 +56,7 @@ const products: Product[] = [
 ];
 
 const PortfolioStore = () => {
+  useProjectPageTitle("store");
     const [cart, setCart] = useState<CartItem[]>([]);
     const [isCartOpen, setIsCartOpen] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { Brain, MessageSquareText, Image, ShieldHalf, Bot, User, BookOpen, Terminal, Send, Download, Award } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 const quizData = [
     {
@@ -43,6 +44,7 @@ interface CertificateData {
 }
 
 const ShortAICourse = () => {
+  useProjectPageTitle("aiCourse");
     const [messages, setMessages] = useState<Message[]>([
         { text: "Cześć! Jestem Twoim asystentem treningowym AI. Wpisz poniżej dowolne polecenie lub wybierz przykład, aby zobaczyć, jak działam!", sender: 'ai' }
     ]);

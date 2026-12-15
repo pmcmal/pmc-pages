@@ -15,8 +15,10 @@ import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter"; // Import nowego komponentu logo
 
 type ConversionTable = string | Record<string, unknown>;
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 const RecipeGenerator = () => {
+  useProjectPageTitle("recipe");
   const [prompt, setPrompt] = useState<string>("");
   const [generatedRecipe, setGeneratedRecipe] = useState<string>("");
   const [conversionTable, setConversionTable] = useState<ConversionTable>("");

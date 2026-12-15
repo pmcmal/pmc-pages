@@ -6,10 +6,12 @@ import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { PageFooter } from "@/components/PageFooter";
 import { supabase } from "@/integrations/supabase/client";
 import { getEdgeFunctionErrorMessage } from "@/utils/edge-function-error";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 const EQ_BARS = [0, 1, 2, 3, 4, 5, 6, 7];
 
 const LyricsFinder = () => {
+  useProjectPageTitle("lyricsFinder");
   const [artist, setArtist] = useState("");
   const [title, setTitle] = useState("");
   const [lyrics, setLyrics] = useState<string | null>(null);

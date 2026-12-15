@@ -13,8 +13,10 @@ import { ScripterLogo } from "@/components/ScripterLogo";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 const PowershellScriptGenerator = () => {
+  useProjectPageTitle("powershell");
   const [prompt, setPrompt] = useState<string>("");
   const [generatedScript, setGeneratedScript] = useState<string>("");
   const [explanationText, setExplanationText] = useState<string>("");

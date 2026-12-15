@@ -9,6 +9,7 @@ import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter";
 import { getPostBySlug, getPostTranslation, autoLinkBareDomains } from "@/lib/blog";
 import { useTranslatedBlogFields } from "@/hooks/use-blog-translation";
+import { usePageTitle } from "@/hooks/use-page-title";
 
 const BlogPost = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -19,10 +20,11 @@ const BlogPost = () => {
     post ? { title: post.title, excerpt: post.excerpt, content: post.content } : { title: "", excerpt: "", content: "" },
     slug ? getPostTranslation(slug) : undefined,
   );
+  usePageTitle(post ? title : t("blog.notFoundTitle"));
 
   if (!post) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+      <div className="min-h-screen bg-background text-foreground">
         <SiteHomeButton />
         <SiteControls />
         <div className="container mx-auto max-w-3xl px-4 py-16 text-center">
@@ -36,10 +38,10 @@ const BlogPost = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+    <div className="min-h-screen bg-background text-foreground">
       <SiteHomeButton />
       <div className="container mx-auto max-w-3xl px-4 py-16">
-        <Link to="/blog" className="text-sm text-gray-500 hover:text-gray-900 dark:hover:text-gray-100">
+        <Link to="/blog" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
           {t("blog.backLink")}
         </Link>
 
@@ -50,7 +52,7 @@ const BlogPost = () => {
               Translating this post to English (can take up to ~20s the first time)…
             </div>
           )}
-          <div className="text-sm text-gray-400 dark:text-gray-500 mb-2">{post.date}</div>
+          <div className="text-sm text-muted-foreground mb-2">{post.date}</div>
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-8">{title}</h1>
           <div className="prose prose-gray dark:prose-invert max-w-none break-words prose-pre:overflow-x-auto">
             <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>

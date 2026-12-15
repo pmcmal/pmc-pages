@@ -13,8 +13,10 @@ import { StorytellerLogo } from "@/components/StorytellerLogo";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 const StoryGenerator = () => {
+  useProjectPageTitle("story");
   const [genre, setGenre] = useState<string>("");
   const [character, setCharacter] = useState<string>("");
   const [event, setEvent] = useState<string>("");

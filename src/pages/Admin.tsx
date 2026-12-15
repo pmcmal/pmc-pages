@@ -26,6 +26,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { usePageTitle } from "@/hooks/use-page-title";
 
 // Podmienia width="N" w konkretnym tagu <img src="..."> na nowa wartosc (albo dodaje atrybut, jesli go nie ma)
 function updateImageWidthInMarkdown(markdown: string, src: string, newWidth: number): string {
@@ -1056,6 +1057,7 @@ const Editor = ({ session }: { session: Session }) => {
 };
 
 const Admin = () => {
+  usePageTitle("Panel admina");
   const [session, setSession] = useState<Session | null>(null);
   const [loaded, setLoaded] = useState(false);
 

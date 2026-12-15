@@ -13,8 +13,10 @@ import { CircuitLogo } from "@/components/CircuitLogo";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 const ElectronicProjectGenerator = () => {
+  useProjectPageTitle("electronics");
   const [prompt, setPrompt] = useState<string>("");
   const [generatedProject, setGeneratedProject] = useState<string>("");
   const [componentsNeeded, setComponentsNeeded] = useState<string[]>([]);

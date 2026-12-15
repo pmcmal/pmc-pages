@@ -13,6 +13,7 @@ import {
   loadMonth,
   type FilledDay,
 } from "@/lib/quote-calendar";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 const MIESIACE = [
   "styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec",
@@ -22,6 +23,7 @@ const MIESIACE = [
 const today = new Date();
 
 const QuoteCalendar = () => {
+  useProjectPageTitle("kalendarzCytatow");
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth() + 1); // 1-12
   const [days, setDays] = useState<FilledDay[]>([]);

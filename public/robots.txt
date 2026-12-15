@@ -1,29 +1,36 @@
 User-agent: Googlebot
 Allow: /
+Allow: /laboratorium$
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
 
 User-agent: Bingbot
 Allow: /
+Allow: /laboratorium$
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
 
 User-agent: Twitterbot
 Allow: /
+Allow: /laboratorium$
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
 
 User-agent: facebookexternalhit
 Allow: /
+Allow: /laboratorium$
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
 
 User-agent: *
 Allow: /
+Allow: /laboratorium$
 Disallow: /admin
 Disallow: /sprawa-magazynu
 Disallow: /galeria
+
+Sitemap: https://pmcmalec.vercel.app/sitemap.xml

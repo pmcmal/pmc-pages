@@ -22,6 +22,7 @@ import {
   type Verdict,
 } from "@/lib/case-magazyn";
 import { WALK_MAPS, distanceToExit, moveWalk, parseWalk, renderWalk, type WalkState } from "@/lib/raycaster";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 
 type Scene = "intro" | "walk1" | "oglediny" | "przesluchania" | "walk2" | "tablica" | "werdykt";
 
@@ -196,6 +197,7 @@ const WalkScene = ({ mapKey, onDone }: { mapKey: keyof typeof WALK_MAPS; onDone:
 // ---------------------------------------------------------------- gra
 
 const DetectiveGame = () => {
+  useProjectPageTitle("sprawaMagazynu", "Sprawa magazynu");
   const [scene, setScene] = useState<Scene>("intro");
   const [inv, setInv] = useState<Investigation>(createInvestigation);
   const [active, setActive] = useState<SuspectId>("wojcik");
