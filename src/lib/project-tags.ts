@@ -23,13 +23,10 @@ export const PROJECT_TAGS: Record<string, readonly ProjectTag[]> = {
   tunel: ["games"],
   kalendarzCytatow: ["ai"],
   narzedzia: ["tools"],
+  kwarantanna: ["games"],
+  zegarLiteracki: [],
   // Piaskownica (po promocji trafia na strone glowna pod tym samym kluczem).
   galeria: [],
-  laboratoriumSluchawek: ["audio", "tools"],
-  kalkulatorElektronika: ["tools"],
-  obwod: ["games"],
-  komiwojazer: ["games"],
-  automatPerkusyjny: ["audio"],
 };
 
 // "lyrics-finder" -> "lyricsFinder" (ta sama konwencja co w Admin.tsx i promote-sandbox-app).

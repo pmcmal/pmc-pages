@@ -20,6 +20,8 @@ import {
   Gamepad2,
   Calendar,
   Wrench,
+  ShieldAlert,
+  Clock,
   FlaskConical,
   Search,
   X,
@@ -87,6 +89,8 @@ const projectsMeta: ProjectMeta[] = [
   { key: "tunel", path: "/tunel", icon: Gamepad2, accent: "text-green-500 bg-green-500/10", bar: "bg-green-500", category: "other" },
   { key: "kalendarzCytatow", path: "/kalendarz-cytatow", icon: Calendar, accent: "text-rose-500 bg-rose-500/10", bar: "bg-rose-500", category: "ai" },
   { key: "narzedzia", path: "/narzedzia", icon: Wrench, accent: "text-orange-500 bg-orange-500/10", bar: "bg-orange-500", category: "other" },
+  { key: "kwarantanna", path: "/kwarantanna", icon: ShieldAlert, accent: "text-red-500 bg-red-500/10", bar: "bg-red-500", category: "other" },
+  { key: "zegarLiteracki", path: "/zegar-literacki", icon: Clock, accent: "text-amber-500 bg-amber-500/10", bar: "bg-amber-500", category: "other" },
 ];
 
 // Filtry na stronie glownej. Wybor (tag + fraza) trzymamy w sessionStorage:

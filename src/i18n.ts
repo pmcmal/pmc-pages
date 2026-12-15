@@ -45,6 +45,8 @@ const resources = {
         tunel: { title: "Tunel", description: "Gra 3D: lec przez bramki i zbieraj krysztaly. Sterowanie dotykiem albo WSAD." },
         kalendarzCytatow: { title: "Kalendarz cytatow", description: "Cytaty z polskiej literatury dobrane przez AI, jeden na kazdy dzien miesiaca." },
         narzedzia: { title: "Drobne narzedzia", description: "Kod QR, generator hasel, konwerter jednostek i licznik tekstu - wszystko lokalnie w przegladarce." },
+        kwarantanna: { title: "Kwarantanna", description: "Gra survival w stylu retro: jako antywirus bronisz pulpitu przed falami wirusów. Ulepszenia, bossowie, 15 minut do wygranej." },
+        zegarLiteracki: { title: "Zegar literacki", description: "Co minutę cytat z polskiej prozy (Wolne Lektury), w którym pada aktualna godzina. Tryb kiosku i pełny ekran." },
       },
       footer: {
         createdBy: "Stworzył Paweł Malec ®",
@@ -117,6 +119,8 @@ const resources = {
         tunel: { title: "Tunnel", description: "3D game: fly through gates and collect crystals. Touch or WASD control." },
         kalendarzCytatow: { title: "Quote Calendar", description: "Quotes from Polish literature added by AI, one for each day of the month." },
         narzedzia: { title: "Pocket tools", description: "QR code, password generator, unit converter, and text counter – all running locally in the browser." },
+        kwarantanna: { title: "Quarantine", description: "Retro survival game: as an antivirus you defend the desktop against waves of viruses. Upgrades, bosses, 15 minutes to win." },
+        zegarLiteracki: { title: "Literary clock", description: "Every minute a quote from Polish prose (Wolne Lektury) that mentions the current time. Kiosk mode and fullscreen." },
       },
       footer: {
         createdBy: "Built by Paweł Malec ®",

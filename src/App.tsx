@@ -23,11 +23,6 @@ const DetectiveGame = lazy(() => import("./pages/DetectiveGame"));
 const Tools = lazy(() => import("./pages/Tools"));
 const QuoteCalendar = lazy(() => import("./pages/QuoteCalendar"));
 const Gallery = lazy(() => import("./pages/Gallery"));
-const HeadphoneLab = lazy(() => import("./pages/HeadphoneLab"));
-const ElectronicsCalc = lazy(() => import("./pages/ElectronicsCalc"));
-const CircuitGame = lazy(() => import("./pages/CircuitGame"));
-const TspEvolution = lazy(() => import("./pages/TspEvolution"));
-const DrumMachine = lazy(() => import("./pages/DrumMachine"));
 const Kwarantanna = lazy(() => import("./pages/Kwarantanna"));
 const LiteraryClock = lazy(() => import("./pages/LiteraryClock"));
 const Laboratorium = lazy(() => import("./pages/Laboratorium"));
@@ -62,11 +57,6 @@ const App = () => (
           <Route path="/narzedzia" element={<Tools />} />
           <Route path="/kalendarz-cytatow" element={<QuoteCalendar />} />
           <Route path="/galeria" element={<Gallery />} />
-          <Route path="/laboratorium-sluchawek" element={<HeadphoneLab />} />
-          <Route path="/kalkulator-elektronika" element={<ElectronicsCalc />} />
-          <Route path="/obwod" element={<CircuitGame />} />
-          <Route path="/komiwojazer" element={<TspEvolution />} />
-          <Route path="/automat-perkusyjny" element={<DrumMachine />} />
           <Route path="/kwarantanna" element={<Kwarantanna />} />
           <Route path="/zegar-literacki" element={<LiteraryClock />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

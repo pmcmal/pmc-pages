@@ -3,14 +3,9 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   ArrowRight,
-  CircuitBoard,
-  Drum,
   FlaskConical,
-  Headphones,
   Images,
   MessageSquareWarning,
-  Route,
-  Zap,
 } from "lucide-react";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
@@ -32,35 +27,10 @@ const SITE = "https://pmcmalec.vercel.app";
 // jego ksztaltu. Nowa apka bez wpisu dostaje kolbe i polski opis.
 const ICONS: Record<string, ElementType> = {
   galeria: Images,
-  "laboratorium-sluchawek": Headphones,
-  "kalkulator-elektronika": CircuitBoard,
-  obwod: Zap,
-  komiwojazer: Route,
-  "automat-perkusyjny": Drum,
 };
 
 const EN: Record<string, { title: string; description: string }> = {
   galeria: { title: "Collection gallery", description: "Photos of my IT, phone and electronics collection." },
-  "laboratorium-sluchawek": {
-    title: "Headphone lab",
-    description: "Channel and phase test, sweep, hearing test, DAP power and SD-card capacity calculators.",
-  },
-  "kalkulator-elektronika": {
-    title: "Electronics calculator",
-    description: "Resistor colour code, LED resistor, voltage divider, 555 timer, Ohm's law.",
-  },
-  obwod: {
-    title: "Circuit — a puzzle",
-    description: "Rotate the tracks so the current reaches every LED. Daily puzzle and level codes.",
-  },
-  komiwojazer: {
-    title: "Travelling salesman — live evolution",
-    description: "A genetic algorithm solving the TSP live, on a map of Poland, compared with a heuristic.",
-  },
-  "automat-perkusyjny": {
-    title: "Drum machine",
-    description: "16-step sequencer with synthesised sounds, swing, shareable pattern links and WAV export.",
-  },
 };
 
 function feedbackUrl(app: SandboxApp, title: string): string {
