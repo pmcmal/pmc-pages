@@ -5,6 +5,7 @@ import { Pause, Settings as SettingsIcon, ShieldCheck } from "lucide-react";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 import { KwarantannaClient, type Phase, type Settings } from "@/lib/kwarantanna/client";
 import type { HudSnapshot } from "@/lib/kwarantanna/engine";
 import type { RunStats, WeaponId } from "@/lib/kwarantanna/types";
@@ -52,7 +53,7 @@ const fmtTime = (s: number) => {
 const blurActive = () => (document.activeElement as HTMLElement | null)?.blur?.();
 
 const detectTouch = () =>
-  typeof window !== "undefined" && (window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0);
+  typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
 // ------------------------------------------------------------ elementy w stylu XP
 
@@ -214,6 +215,7 @@ const StatsTable = ({ stats }: { stats: RunStats }) => {
 // ------------------------------------------------------------ strona
 
 const Kwarantanna = () => {
+  useProjectPageTitle("kwarantanna");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const clientRef = useRef<KwarantannaClient | null>(null);

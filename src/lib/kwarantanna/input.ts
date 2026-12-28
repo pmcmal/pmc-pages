@@ -16,9 +16,14 @@ const LEFT = new Set(["KeyA", "ArrowLeft"]);
 const RIGHT = new Set(["KeyD", "ArrowRight"]);
 const JOY_MAX = 48;
 
+// Suwak glosnosci i checkboxy w panelu pauzy zostaja w fokusie - to nie jest
+// pisanie tekstu, wiec P/Esc i sterowanie maja dalej dzialac.
+const NON_TEXT_INPUTS = new Set(["range", "checkbox", "radio", "button", "submit", "reset", "color"]);
 const isTyping = (t: EventTarget | null) => {
   const el = t as HTMLElement | null;
-  return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+  if (!el) return false;
+  if (el.tagName === "INPUT") return !NON_TEXT_INPUTS.has((el as HTMLInputElement).type);
+  return el.isContentEditable || ["TEXTAREA", "SELECT"].includes(el.tagName);
 };
 
 export class InputController {
