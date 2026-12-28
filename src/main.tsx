@@ -5,6 +5,23 @@ import "./globals.css";
 import "./themes.css";
 import "./i18n";
 
+// Po nowym wdrozeniu karta otwarta na starej wersji prosi o chunk, ktorego juz
+// nie ma (Vercel oddaje wtedy index.html) i leniwa strona zostawala biala.
+// Przeladowanie pobiera aktualny index.html; blokada 10 s chroni przed petla.
+window.addEventListener("vite:preloadError", (event) => {
+  const KEY = "pmc-preload-reload";
+  let last = 0;
+  try {
+    last = Number(sessionStorage.getItem(KEY) ?? 0);
+    sessionStorage.setItem(KEY, String(Date.now()));
+  } catch {
+    /* sessionStorage niedostepny - przeladuj mimo to */
+  }
+  if (Date.now() - last < 10_000) return;
+  event.preventDefault();
+  window.location.reload();
+});
+
 createRoot(document.getElementById("root")!).render(<App />);
 
 // Service worker (vite-plugin-pwa) tylko w buildzie produkcyjnym - w dev

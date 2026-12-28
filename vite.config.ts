@@ -94,6 +94,13 @@ export default defineConfig(() => ({
             },
           },
           {
+            // Dane JSON z public/data (np. cytaty zegara literackiego) - nie sa w
+            // precache, a bez nich zegar offline pokazywal "Zegar stanal".
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/data/"),
+            handler: "StaleWhileRevalidate",
+            options: { cacheName: "site-data" },
+          },
+          {
             // Reszta chunkow z /assets (nazwy z hashem, wiec CacheFirst jest bezpieczny)
             // - poza panelem admina. Wywolania Supabase (*.supabase.co) celowo nie
             // pasuja do zadnej reguly, wiec zawsze ida prosto do sieci.
