@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useProjectPageTitle } from "@/hooks/use-page-title";
 import { ChevronLeft, ChevronRight, Home, Maximize, Minimize, MonitorPlay, Shuffle } from "lucide-react";
 import {
   MINUTES_PER_DAY,
@@ -125,13 +126,7 @@ const LiteraryClock = () => {
   const [visible, setVisible] = useState(true);
   const shownRef = useRef<PickedQuote | null>(null);
 
-  useEffect(() => {
-    const prev = document.title;
-    document.title = "Polski zegar literacki";
-    return () => {
-      document.title = prev;
-    };
-  }, []);
+  useProjectPageTitle("zegarLiteracki");
 
   // ---------------------------------------------------------------- dane
   useEffect(() => {
@@ -195,6 +190,9 @@ const LiteraryClock = () => {
       // ten sam cytat, ale np. inna minuta podgladu (fallback) - same metadane
       shownRef.current = picked;
       setShown(picked);
+      // szybkie klikniecia moga wrocic do cytatu, ktory wlasnie gasl - cleanup
+      // anulowal timer rozjasnienia, wiec bez tego zostalby niewidoczny
+      setVisible(true);
       return;
     }
     if (!current || reduceMotion) {
