@@ -272,13 +272,14 @@ export class TunnelGame {
 
   private buildShip() {
     const group = new THREE.Group();
-    group.add(Object.assign(
-      new THREE.Mesh(
-        new THREE.ConeGeometry(0.42, 1.5, 4),
-        new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x2a7fa8, emissiveIntensity: 1.1 }),
-      ),
-      { rotation: { x: -Math.PI / 2, y: 0, z: 0 } },
-    ));
+    // rotation w Object3D jest wlasnoscia tylko do odczytu - Object.assign z
+    // { rotation } rzucal TypeError i gra w ogole nie startowala.
+    const hull = new THREE.Mesh(
+      new THREE.ConeGeometry(0.42, 1.5, 4),
+      new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x2a7fa8, emissiveIntensity: 1.1 }),
+    );
+    hull.rotation.x = -Math.PI / 2;
+    group.add(hull);
 
     const glowMat = new THREE.MeshBasicMaterial({ color: ZONES[0].shipGlow });
     const glow = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 12), glowMat);
