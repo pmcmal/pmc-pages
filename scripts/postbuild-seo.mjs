@@ -176,13 +176,13 @@ ${items}
 function setMeta(html, attr, key, value) {
   const re = new RegExp(`<meta\\s+${attr}="${key}"\\s+content="[^"]*"\\s*/?>`);
   const tag = `<meta ${attr}="${key}" content="${escapeHtml(value)}" />`;
-  if (re.test(html)) return html.replace(re, tag);
+  if (re.test(html)) return html.replace(re, () => tag);
   return addToHead(html, tag);
 }
 
 // Dokleja tag przed </head> z tym samym wcieciem co reszta glowki.
 function addToHead(html, tag) {
-  return html.replace(/\n?[ \t]*<\/head>/, `\n    ${tag}\n  </head>`);
+  return html.replace(/\n?[ \t]*<\/head>/, () => `\n    ${tag}\n  </head>`);
 }
 
 function buildPostShell(template, post) {
@@ -191,7 +191,7 @@ function buildPostShell(template, post) {
   const description = truncate(post.excerpt || text, 200);
   const title = `${post.title} — ${SITE_NAME}`;
 
-  let html = template.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)}</title>`);
+  let html = template.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`);
   html = setMeta(html, "name", "description", description);
   html = setMeta(html, "property", "og:title", post.title);
   html = setMeta(html, "property", "og:description", description);
@@ -211,7 +211,7 @@ function buildPostShell(template, post) {
         <p>Pełna wersja wymaga JavaScriptu.</p>
       </article>
     </noscript>`;
-  return html.replace('<div id="root"></div>', `<div id="root"></div>${noscript}`);
+  return html.replace('<div id="root"></div>', () => `<div id="root"></div>${noscript}`);
 }
 
 // Lista wpisow (/blog) - ta sama sztuczka, w <noscript> linki do wszystkich wpisow.
@@ -236,7 +236,7 @@ function buildBlogListShell(template, posts) {
         </ul>
       </main>
     </noscript>`;
-  return html.replace('<div id="root"></div>', `<div id="root"></div>${noscript}`);
+  return html.replace('<div id="root"></div>', () => `<div id="root"></div>${noscript}`);
 }
 
 // --- start -------------------------------------------------------------------------
