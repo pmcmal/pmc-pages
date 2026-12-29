@@ -133,9 +133,21 @@ function readAppMeta() {
 // Statyczne trasy z App.tsx (bez "/", "*" i parametrow typu /blog/:slug).
 function readRoutes() {
   const app = readFileSync(join(ROOT, "src", "App.tsx"), "utf8");
-  return [...app.matchAll(/<Route path="([^"]+)"/g)]
-    .map((m) => m[1])
-    .filter((p) => p !== "/" && p !== "*" && !p.includes(":") && !p.startsWith("/blog"));
+  const all = [...app.matchAll(/<Route\s+path="([^"]+)"/g)].map((m) => m[1]);
+  // Kazdy <Route musi dac sie sparsowac - trasa zapisana inaczej (apostrofy,
+  // path={...}) nie dostalaby skorupy i na Vercelu dalaby 404, a vite preview
+  // (e2e) tego nie pokaze, bo ma wlasny SPA fallback.
+  const total = (app.match(/<Route[\s>]/g) ?? []).length;
+  if (total !== all.length) {
+    throw new Error(`postbuild-seo: App.tsx ma ${total} <Route>, sparsowano ${all.length} - zapisz path="..." w jednej linii`);
+  }
+  const routes = all.filter((p) => p !== "/" && p !== "*" && !p.startsWith("/blog"));
+  // vercel.json przepisuje tylko jeden segment bez kropki (/:path -> /:path/index.html).
+  const bad = routes.filter((p) => !/^\/[^/.:*]+$/.test(p));
+  if (bad.length) {
+    throw new Error(`postbuild-seo: trasy ${bad.join(", ")} nie pasuja do rewrite w vercel.json - dodaj tam regule`);
+  }
+  return routes;
 }
 
 // Sciezki wylaczone w robots.txt (piaskownica, panel) - ich skorupy dostaja noindex.
@@ -345,7 +357,12 @@ if (!existsSync(indexPath)) {
   console.error("postbuild-seo: brak dist/index.html - najpierw vite build");
   process.exit(1);
 }
-const template = readFileSync(indexPath, "utf8");
+// Zdejmujemy to, co dopisuje ten skrypt, zeby drugie uruchomienie bez vite build
+// nie dublowalo canonical / JSON-LD / noindex w kazdej skorupie.
+const template = readFileSync(indexPath, "utf8")
+  .replace(/\n?[ \t]*<link rel="canonical"[^>]*>/g, "")
+  .replace(/\n?[ \t]*<meta name="robots"[^>]*>/g, "")
+  .replace(/\n?[ \t]*<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "");
 for (const needle of ["<title>", '<div id="root"></div>', "</head>"]) {
   if (!template.includes(needle)) throw new Error(`postbuild-seo: w dist/index.html brakuje ${needle}`);
 }

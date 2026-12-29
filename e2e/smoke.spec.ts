@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures";
+import { pickTestPost, escapeRegex } from "./content";
 
 // Test dymny kazdej trasy z src/App.tsx: strona sie laduje, #root ma tresc, jest naglowek,
 // tytul karty jest ustawiony i nic nie rzuca wyjatku (pageerror to automatyczna porazka,
@@ -21,7 +22,8 @@ interface Route {
   allowErrors?: RegExp[];
 }
 
-const BLOG_SLUG = "zaqe-p30-port-modow-z-g88";
+const POST = pickTestPost();
+const BLOG_SLUG = POST.slug;
 
 const routes: Route[] = [
   { path: "/", title: /^PMCmalec$/, h1: true },
@@ -34,7 +36,7 @@ const routes: Route[] = [
   { path: "/weather-forecast-ai" },
   { path: "/portfolio-store" },
   { path: "/blog", title: /^Blog — PMCmalec$/, h1: true },
-  { path: `/blog/${BLOG_SLUG}`, title: /Chi.ski DAP again — PMCmalec$/, h1: true },
+  { path: `/blog/${BLOG_SLUG}`, title: new RegExp(`^${escapeRegex(POST.title)} — PMCmalec$`), h1: true },
   { path: "/blog/nie-ma-takiego-wpisu", title: /— PMCmalec$/, h1: true },
   { path: "/admin", title: /^Panel admina — PMCmalec$/, h1: true },
   { path: "/laboratorium", h1: true },

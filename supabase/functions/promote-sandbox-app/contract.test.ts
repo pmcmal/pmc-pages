@@ -146,6 +146,11 @@ describe("promote-sandbox-app: przepisywanie zrodel", () => {
     const out = api.removeRobotsDisallow(src, "/gal");
     expect(out).toBe("User-agent: *\nDisallow: /galeria\n");
   });
+
+  it("removeRobotsDisallow usuwa linie ze spacja albo komentarzem na koncu", () => {
+    const src = "User-agent: *\nDisallow: /galeria   # piaskownica\r\nDisallow: /x\n";
+    expect(api.removeRobotsDisallow(src, "/galeria")).toBe("User-agent: *\r\nDisallow: /x\n");
+  });
 });
 
 describe("promote-sandbox-app: walidacja wejscia", () => {

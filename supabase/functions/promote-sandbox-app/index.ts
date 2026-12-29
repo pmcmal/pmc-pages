@@ -212,7 +212,9 @@ function removeSandboxAppEntry(source: string, key: string): string {
 }
 
 function removeRobotsDisallow(source: string, path: string): string {
-  const lineRegex = new RegExp(`\\nDisallow: ${escapeForRegex(path)}(?=\\r?\\n|$)`, "g");
+  // Cala linia: sciezka + ewentualne spacje / komentarz, ale nie dluzsza sciezka
+  // o tym samym prefiksie (/gal vs /galeria).
+  const lineRegex = new RegExp(`\\nDisallow: ${escapeForRegex(path)}[ \\t]*(?:#[^\\r\\n]*)?(?=\\r?\\n|$)`, "g");
   if (!lineRegex.test(source)) throw new Error(`Nie znaleziono "Disallow: ${path}" w robots.txt`);
   return source.replace(lineRegex, "");
 }

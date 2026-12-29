@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures";
+import { pickTestPost } from "./content";
 
 // Kilka najwazniejszych przeplywow. Testy sa krotkie i niezalezne (kazdy ma swoj kontekst
 // przegladarki, wiec localStorage/sessionStorage startuje pusty).
@@ -103,13 +104,14 @@ test.describe("jezyk i motyw", () => {
 });
 
 test.describe("blog", () => {
-  const SLUG = "zaqe-p30-port-modow-z-g88";
+  const POST = pickTestPost();
+  const SLUG = POST.slug;
 
   test("lista -> wpis -> tresc", async ({ page }) => {
     await page.goto("/blog");
     await page.locator(`a[href="/blog/${SLUG}"]`).click();
     await expect(page).toHaveURL(new RegExp(`/blog/${SLUG}$`));
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("ZAQE P30");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(POST.title);
     // Tresc markdown: akapity renderuja sie w artykule.
     await expect(page.locator("article p").first()).toBeVisible();
     expect(await page.locator("article p").count()).toBeGreaterThan(2);
@@ -118,9 +120,9 @@ test.describe("blog", () => {
   test("wpis ma gotowe tlumaczenie EN (bez wywolania Supabase)", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("pmc-lang", "en"));
     await page.goto(`/blog/${SLUG}`);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("ZAQE P30 — Chinese DAP again");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(POST.titleEn);
     await expect(page.getByText("Translating this post")).toHaveCount(0);
-    await expect(page).toHaveTitle("ZAQE P30 — Chinese DAP again — PMCmalec");
+    await expect(page).toHaveTitle(`${POST.titleEn} — PMCmalec`);
   });
 });
 
