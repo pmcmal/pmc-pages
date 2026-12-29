@@ -1,7 +1,8 @@
 import type { MouseEvent } from "react";
 import { useTheme } from "next-themes";
 import { useTranslation } from "react-i18next";
-import { Languages, Moon, Sun } from "lucide-react";
+import { Languages, Moon, Search, Sun } from "lucide-react";
+import { openCommandPalette, preloadCommandPalette } from "@/lib/palette-loader";
 import { runThemeTransition } from "@/hooks/use-visual-theme";
 import { ThemeBackdrop } from "@/components/ThemeBackdrop";
 import { ThemePickerSlot } from "@/components/ThemePickerSlot";
@@ -9,6 +10,9 @@ import { ThemePickerSlot } from "@/components/ThemePickerSlot";
 // Kontrolki w prawym gornym rogu kazdej podstrony. Kolory biora z tokenow
 // motywu (.site-chrome-btn w themes.css), wiec pasuja do kazdego motywu,
 // a ThemeBackdrop montujemy tutaj, bo ten komponent jest na kazdej stronie.
+// Tylko do podpisu skrotu na przycisku; sam skrot obsluguje oba (Ctrl i Cmd).
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
 export const SiteControls = () => {
   const { resolvedTheme, setTheme } = useTheme();
   const { t, i18n } = useTranslation();
@@ -31,6 +35,22 @@ export const SiteControls = () => {
     <>
       <ThemeBackdrop />
       <div className="fixed top-4 right-4 z-[100] flex items-center gap-2 print:hidden">
+        {/* Podpowiedz skrotu Ctrl K; na telefonie sam tap otwiera palete (kbd ukryte). */}
+        <button
+          type="button"
+          onClick={openCommandPalette}
+          onPointerEnter={preloadCommandPalette}
+          onFocus={preloadCommandPalette}
+          aria-label={t("palette.open")}
+          aria-keyshortcuts="Control+K Meta+K"
+          title={t("palette.openHint")}
+          className="site-chrome-btn px-3 text-xs font-semibold"
+        >
+          <Search className="h-4 w-4" aria-hidden />
+          <kbd className="hidden font-sans sm:inline" aria-hidden>
+            {isMac ? "⌘K" : "Ctrl K"}
+          </kbd>
+        </button>
         <button
           type="button"
           onClick={() => i18n.changeLanguage(i18n.language === "pl" ? "en" : "pl")}

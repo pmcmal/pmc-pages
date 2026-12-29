@@ -3,6 +3,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { CommandPaletteHost } from "./components/CommandPaletteHost";
 import { ThemeProvider } from "next-themes";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
@@ -96,6 +97,7 @@ const App = () => (
     <Sonner />
     <BrowserRouter>
       <SkipLink />
+      <CommandPaletteHost />
       <Content />
     </BrowserRouter>
   </ThemeProvider>
