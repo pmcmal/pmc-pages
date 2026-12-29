@@ -16,6 +16,9 @@ test.describe("paleta komend", () => {
 
     await page.keyboard.type("tunel");
     await expect(page.getByRole("option")).toHaveCount(1);
+    // cmdk zaznacza pierwsza opcje dopiero w kolejnej klatce po filtrowaniu;
+    // Enter wcisniety wczesniej (pod obciazeniem CI) nic by nie wybral.
+    await expect(page.getByRole("option")).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/tunel$/);
     await expect(dialog(page)).toBeHidden();
