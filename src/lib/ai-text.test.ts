@@ -34,6 +34,10 @@ describe.each(impls)("ai-text (%s)", (_name, m) => {
       expect(out.TYTUL).toBe("C");
     });
 
+    it("dwukropek wewnatrz pogrubienia: **TYTUL:**", () => {
+      expect(m.splitSections("**TYTUL:**\nC\n**OPIS** :\nD")).toEqual({ TYTUL: "C", OPIS: "D" });
+    });
+
     it("nazwy sekcji sa zamieniane na wielkie litery, polskie znaki dozwolone", () => {
       expect(m.splitSections("### ŻÓŁĆ\nx")).toEqual({ ŻÓŁĆ: "x" });
     });

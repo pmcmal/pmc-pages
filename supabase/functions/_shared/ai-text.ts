@@ -15,7 +15,7 @@
 /** Dzieli tekst na sekcje po naglowkach typu `### OPIS` albo `**KOMPONENTY**`. */
 export function splitSections(text: string): Record<string, string> {
   const headingRe =
-    /^[ \t]{0,3}(?:#{1,6}[ \t]*)?\*{0,2}([A-ZĄĆĘŁŃÓŚŹŻ][A-ZĄĆĘŁŃÓŚŹŻ0-9 _/-]{1,40}?)\*{0,2}[ \t]*:?[ \t]*$/gm;
+    /^[ \t]{0,3}(?:#{1,6}[ \t]*)?\*{0,2}([A-ZĄĆĘŁŃÓŚŹŻ][A-ZĄĆĘŁŃÓŚŹŻ0-9 _/-]{1,40}?)[ \t]*:?\*{0,2}[ \t]*:?[ \t]*$/gm;
 
   const marks: { name: string; start: number; end: number }[] = [];
   let m: RegExpExecArray | null;
