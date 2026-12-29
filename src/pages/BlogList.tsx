@@ -17,15 +17,15 @@ const BlogListItem = ({ post }: { post: BlogPost }) => {
   return (
     <Link
       to={`/blog/${post.slug}`}
-      className="theme-tile block p-5 rounded-xl border border-border bg-card text-card-foreground hover:border-primary/40 hover:shadow-md transition-all"
+      className="theme-tile blog-card block p-5 rounded-xl border border-border bg-card text-card-foreground hover:border-primary/40 hover:shadow-md"
     >
-      <div className="text-sm text-muted-foreground mb-1 flex items-center gap-1.5">
+      <div className="blog-card-date text-sm text-muted-foreground mb-1 flex items-center gap-1.5">
         {post.date}
         {isTranslating && (
           <span className="inline-block w-2.5 h-2.5 border-2 border-muted-foreground border-t-transparent rounded-full animate-spin" />
         )}
       </div>
-      <h2 className="text-xl font-semibold mb-1">{title}</h2>
+      <h2 className="blog-card-title font-display text-xl font-semibold mb-1">{title}</h2>
       <p className="text-muted-foreground">{excerpt}</p>
     </Link>
   );
@@ -41,8 +41,8 @@ const BlogList = () => {
       <SiteHomeButton />
       <SiteControls />
       <div className="container mx-auto max-w-3xl px-4 py-16">
-        <header className="mb-10">
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{t("blog.title")}</h1>
+        <header className="blog-head blog-head-list mb-10">
+          <h1 className="blog-title blog-title-list font-display text-3xl sm:text-4xl font-bold tracking-tight">{t("blog.title")}</h1>
           <p className="text-muted-foreground mt-2">{t("blog.subtitle")}</p>
         </header>
 
