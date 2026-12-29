@@ -40,24 +40,40 @@ const BlogPost = () => {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHomeButton />
+      <SiteControls />
       <div className="container mx-auto max-w-3xl px-4 py-16">
-        <Link to="/blog" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <Link to="/blog" className="blog-back">
           {t("blog.backLink")}
         </Link>
 
-        <article className="mt-6">
-          {isTranslating && (
-            <div className="mb-4 px-4 py-2.5 rounded-lg bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 text-sm text-blue-700 dark:text-blue-300 flex items-center gap-2">
-              <span className="inline-block w-3.5 h-3.5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-              Translating this post to English (can take up to ~20s the first time)…
+        {/* Arkusz wpisu: rama (pasek okna / prompt / tabliczka rysunku) zalezy od
+            motywu i jest rysowana wylacznie w src/blog-themes.css. Pasek jest
+            ozdoba, wiec aria-hidden - czytnik ekranu widzi tylko naglowek i tresc. */}
+        <article className="blog-sheet mt-5 rounded-xl border border-border bg-card text-card-foreground">
+          <div className="blog-bar" aria-hidden="true">
+            <span className="blog-bar-label">{slug}.md</span>
+            <span className="blog-bar-ctl">
+              <i />
+              <i />
+              <i />
+            </span>
+          </div>
+          <div className="blog-sheet-body">
+            {isTranslating && (
+              <div className="mb-5 px-4 py-2.5 rounded-lg bg-muted border border-border text-sm text-foreground flex items-center gap-2">
+                <span className="inline-block w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                Translating this post to English (can take up to ~20s the first time)…
+              </div>
+            )}
+            <header className="blog-head">
+              <div className="blog-meta">{post.date}</div>
+              <h1 className="blog-title font-display text-3xl sm:text-4xl font-bold tracking-tight">{title}</h1>
+            </header>
+            <div className="blog-prose prose prose-gray dark:prose-invert max-w-none break-words prose-pre:overflow-x-auto">
+              <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>
+                {autoLinkBareDomains(content)}
+              </ReactMarkdown>
             </div>
-          )}
-          <div className="text-sm text-muted-foreground mb-2">{post.date}</div>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-8">{title}</h1>
-          <div className="prose prose-gray dark:prose-invert max-w-none break-words prose-pre:overflow-x-auto">
-            <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]}>
-              {autoLinkBareDomains(content)}
-            </ReactMarkdown>
           </div>
         </article>
 
