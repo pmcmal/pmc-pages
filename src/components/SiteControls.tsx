@@ -34,7 +34,7 @@ export const SiteControls = () => {
         <button
           type="button"
           onClick={() => i18n.changeLanguage(i18n.language === "pl" ? "en" : "pl")}
-          aria-label={t("index.langToggle")}
+          aria-label={`${i18n.language === "pl" ? "PL" : "EN"}: ${t("index.langToggle")}`}
           title={t("index.langToggle")}
           className="site-chrome-btn px-3 text-xs font-semibold uppercase"
         >

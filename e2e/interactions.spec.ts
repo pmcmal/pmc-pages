@@ -59,6 +59,7 @@ test.describe("jezyk i motyw", () => {
     await toggle.click();
     await expect(page.getByRole("heading", { name: "AI-powered" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Change language" })).toContainText("EN");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
     // Wybor jezyka zostaje po odswiezeniu (localStorage pmc-lang).
     await page.reload();
@@ -66,6 +67,7 @@ test.describe("jezyk i motyw", () => {
 
     await page.getByRole("button", { name: "Change language" }).click();
     await expect(page.getByRole("heading", { name: "Wsparte na AI" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "pl");
   });
 
   test("wybor motywu wizualnego zmienia <html> i zostaje po odswiezeniu", async ({ page }) => {
@@ -214,5 +216,27 @@ test.describe("admin", () => {
     await expect(page.getByLabel("E-mail")).toBeVisible();
     await expect(page.getByLabel("Hasło")).toHaveAttribute("type", "password");
     await expect(page.getByRole("button", { name: "Zaloguj" })).toBeVisible();
+  });
+});
+
+test.describe("ErrorBoundary", () => {
+  // SW (precache) odpowiadalby z cache z pominieciem page.route, wiec go blokujemy.
+  test.use({
+    serviceWorkers: "block",
+    allowedConsoleErrors: [/ErrorBoundary|Failed to load resource|dynamically imported module|reading .default./],
+  });
+
+  test("nieudany chunk lazy pokazuje komunikat zamiast bialej strony", async ({ page }) => {
+    // Chunk strony /tunel nie dochodzi (jak po deployu ze starym indexem).
+    test.setTimeout(30_000);
+    await page.route(/\/assets\/TunnelGame[^/]*\.js/, (route) => route.abort());
+    // main.tsx przy pierwszym bledzie chunka robi jedno przeladowanie (blokada 10 s),
+    // dopiero drugi blad trafia do ErrorBoundary - stad dluzszy timeout.
+    await page.goto("/tunel");
+    const alert = page.getByRole("alert");
+    await expect(alert).toBeVisible({ timeout: 15_000 });
+    await expect(alert.getByRole("button", { name: "Odśwież" })).toBeVisible();
+    await expect(alert.getByRole("link", { name: "Strona główna" })).toBeVisible();
+    await expect(page.locator("main")).toHaveCount(1);
   });
 });
