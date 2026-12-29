@@ -3,6 +3,8 @@ import App from "./App.tsx";
 import "./globals.css";
 // Po globals.css: motywy nadpisuja tokeny Luny przez kolejnosc w kaskadzie.
 import "./themes.css";
+// Ramki i typografia bloga per motyw (po themes.css, korzysta z jego tokenow).
+import "./blog-themes.css";
 import "./i18n";
 
 // Kroje wspolne self-hostowane (RODO + brak blokujacego arkusza Google Fonts).

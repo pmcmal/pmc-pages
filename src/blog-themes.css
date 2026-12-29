@@ -1,0 +1,454 @@
+/* ==========================================================================
+   Blog (/blog i /blog/<slug>) w motywach wizualnych.
+   Strona glowna ma ramke motywu (tlo, karty, kroj naglowkow) - tu dajemy ja
+   wpisom: "arkusz" .blog-sheet z paskiem .blog-bar, ktory kazdy motyw rysuje
+   po swojemu (okno XP/Aero, chrom Y2K, prompt terminala, tabliczka rysunku),
+   a papier / aurora / synthwave obchodza sie bez paska. Wszystko na tokenach
+   z themes.css, wiec jasny i ciemny wariant dzialaja bez osobnych regul.
+   Tylko CSS: zadnych nowych zaleznosci, rozmiary stale (bez skoku ukladu).
+   ========================================================================== */
+
+/* ---------- wspolne ---------- */
+
+.blog-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+  transition: color 0.2s ease;
+}
+.blog-back:hover { color: hsl(var(--foreground)); }
+
+.blog-sheet {
+  position: relative;
+  overflow: hidden;
+}
+.blog-sheet-body {
+  padding: 1.25rem 1.125rem 1.75rem;
+}
+@media (min-width: 640px) {
+  .blog-sheet-body { padding: 2.25rem 2.75rem 3rem; }
+}
+
+/* Szklane motywy: tekst dlugiego wpisu nie moze plywac po animowanym tle,
+   wiec arkusz jest prawie kryjacy (karty na liscie zostaja szklane). */
+:is([data-visual-theme="aero"], [data-visual-theme="aurora"], [data-visual-theme="synthwave"]) .blog-sheet {
+  --card-alpha: 0.93;
+}
+
+/* Pasek: domyslnie ukryty, wlaczany per motyw nizej. */
+.blog-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 2.125rem;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+}
+.blog-bar-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.blog-bar-ctl {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.blog-bar-ctl i {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+}
+:is(
+    [data-visual-theme="luna"],
+    [data-visual-theme="aero"],
+    [data-visual-theme="y2k"],
+    [data-visual-theme="terminal"],
+    [data-visual-theme="blueprint"]
+  )
+  .blog-bar {
+  display: flex;
+}
+
+.blog-meta {
+  font-size: 0.875rem;
+  color: hsl(var(--muted-foreground));
+  margin-bottom: 0.5rem;
+}
+.blog-head { margin-bottom: 1.75rem; }
+.blog-head-list { margin-bottom: 2.5rem; }
+
+/* Miara ~68 znakow: dlugi tekst czyta sie dobrze, a arkusz ma wolne pole. */
+.blog-prose { max-width: 68ch; }
+.blog-prose > :first-child { margin-top: 0; }
+
+/* ---------- tresc wpisu (.prose) ---------- */
+
+/* Typography dokleja grawisy do <code>; w motywach wygladaja jak smiecie.
+   Zamiast tego inline code dostaje tlo. */
+.blog-prose code::before,
+.blog-prose code::after { content: none; }
+.blog-prose :not(pre) > code {
+  padding: 0.12em 0.4em;
+  border-radius: calc(var(--radius) - 1px);
+  background: hsl(var(--muted));
+  border: 1px solid hsl(var(--border) / 0.7);
+  font-size: 0.875em;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.blog-prose pre {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  padding: 0.875rem 1rem;
+}
+.blog-prose pre code { background: none; border: 0; padding: 0; font-size: inherit; font-weight: 400; }
+.blog-prose img {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  max-width: 100%;
+  height: auto;
+}
+.blog-prose a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.blog-prose a:hover { text-decoration-thickness: 2px; }
+.blog-prose blockquote {
+  border-inline-start-width: 3px;
+  background: hsl(var(--muted) / 0.5);
+  padding: 0.25rem 1rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.blog-prose blockquote p::before,
+.blog-prose blockquote p::after { content: none; }
+.blog-prose table { display: block; overflow-x: auto; }
+.blog-prose thead th { background: hsl(var(--muted) / 0.6); padding-inline: 0.75rem; }
+.blog-prose tbody td { padding-inline: 0.75rem; }
+/* Naglowki we wpisie: uppercase z motywow (Y2K, Blueprint) tylko na h2,
+   h3 zostaje czytelne. */
+.blog-prose :is(h2, h3, h4) { text-transform: none; }
+.blog-prose h2 { font-size: 1.5rem; }
+.blog-prose h3 { font-size: 1.2rem; }
+
+/* ---------- XP Luna: okno z niebieskim paskiem ---------- */
+
+[data-visual-theme="luna"] .blog-sheet {
+  border-color: hsl(var(--primary));
+  box-shadow: 0 0 0 1px hsl(var(--primary) / 0.35), 3px 4px 0 hsl(0 0% 0% / 0.18);
+}
+[data-visual-theme="luna"] .blog-bar {
+  min-height: 2rem;
+  color: #fff;
+  font-weight: 700;
+  font-family: var(--font-body);
+  text-shadow: 1px 1px 0 hsl(0 0% 0% / 0.35);
+  background: linear-gradient(
+    180deg,
+    hsl(var(--primary) / 0.78) 0%,
+    hsl(var(--primary)) 14%,
+    hsl(var(--primary)) 82%,
+    hsl(var(--primary) / 0.85) 100%
+  );
+}
+[data-visual-theme="luna"] .blog-bar-ctl i {
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1px solid #fff;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #5b9bf4, #1d5fd0);
+}
+[data-visual-theme="luna"] .blog-bar-ctl i:last-child { background: linear-gradient(135deg, #e8805f, #c4381a); }
+
+/* ---------- Y2K: chromowana belka, pastylkowe kropki ---------- */
+
+[data-visual-theme="y2k"] .blog-sheet {
+  border-width: 1.5px;
+  box-shadow: 0 10px 30px -18px hsl(var(--primary) / 0.45);
+}
+[data-visual-theme="y2k"] .blog-bar {
+  font-family: var(--font-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  border-bottom: 1px solid hsl(var(--border));
+  background: linear-gradient(180deg, #f7f9fd 0%, #d3dae9 48%, #bcc6dc 52%, #e4e9f4 100%);
+  color: hsl(220 40% 13%);
+}
+[data-visual-theme="y2k"].dark .blog-bar {
+  background: linear-gradient(180deg, #2d3752 0%, #1a2136 48%, #111628 52%, #1b2238 100%);
+  color: hsl(220 15% 85%);
+}
+[data-visual-theme="y2k"] .blog-bar-label::before {
+  content: "// ";
+  font-family: "Courier Prime", "Courier New", monospace;
+  color: hsl(var(--primary));
+}
+[data-visual-theme="y2k"] .blog-bar-ctl i {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, hsl(var(--primary)) 55%, hsl(var(--primary) / 0.7));
+  box-shadow: 0 0 6px hsl(var(--primary) / 0.5);
+}
+[data-visual-theme="y2k"] .blog-sheet-body { position: relative; }
+[data-visual-theme="y2k"] .blog-title { font-size: clamp(1.5rem, 5.4vw, 2.25rem); line-height: 1.15; }
+[data-visual-theme="y2k"] .blog-prose h2 { font-size: 1.125rem; letter-spacing: 0.1em; text-transform: uppercase; }
+[data-visual-theme="y2k"] .blog-prose h2::before {
+  content: "// ";
+  color: hsl(var(--primary));
+  font-family: "Courier Prime", "Courier New", monospace;
+}
+[data-visual-theme="y2k"] .blog-prose pre {
+  border-left: 3px solid hsl(var(--primary));
+}
+
+/* ---------- Aero: szklane okno Visty ---------- */
+
+[data-visual-theme="aero"] .blog-sheet { border-radius: 10px; }
+[data-visual-theme="aero"] .blog-bar {
+  min-height: 2.25rem;
+  padding-right: 0;
+  align-items: flex-start;
+  border-bottom: 1px solid hsl(var(--border));
+  background: linear-gradient(180deg, hsl(0 0% 100% / 0.75), hsl(200 80% 88% / 0.6) 50%, hsl(200 70% 80% / 0.5) 50%, hsl(195 80% 86% / 0.6));
+  color: hsl(var(--foreground));
+  font-family: var(--font-body);
+}
+[data-visual-theme="aero"].dark .blog-bar {
+  background: linear-gradient(180deg, hsl(0 0% 100% / 0.14), hsl(200 80% 60% / 0.1) 50%, hsl(200 80% 40% / 0.1) 50%, hsl(200 80% 50% / 0.1));
+}
+[data-visual-theme="aero"] .blog-bar-label { align-self: center; text-shadow: 0 0 8px hsl(0 0% 100% / 0.9); }
+[data-visual-theme="aero"].dark .blog-bar-label { text-shadow: none; }
+[data-visual-theme="aero"] .blog-bar-ctl { gap: 1px; }
+[data-visual-theme="aero"] .blog-bar-ctl i {
+  width: 1.625rem;
+  height: 1.25rem;
+  border: 1px solid hsl(var(--border));
+  border-top: 0;
+  background: linear-gradient(180deg, hsl(0 0% 100% / 0.7), hsl(200 30% 80% / 0.5) 50%, hsl(200 30% 70% / 0.4) 50%);
+}
+[data-visual-theme="aero"] .blog-bar-ctl i:last-child {
+  width: 2.5rem;
+  border-radius: 0 0 6px 6px;
+  border-color: hsl(4 70% 30%);
+  background: linear-gradient(180deg, hsl(8 85% 68%), hsl(4 78% 50%) 50%, hsl(2 80% 40%) 50%, hsl(6 80% 52%));
+}
+
+/* ---------- Synthwave: neon nad siatka, ciemny arkusz ---------- */
+
+[data-visual-theme="synthwave"] .blog-sheet {
+  border-color: hsl(var(--primary) / 0.55);
+}
+[data-visual-theme="synthwave"] .blog-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, hsl(322 100% 60%), hsl(28 100% 60%) 50%, hsl(184 85% 50%));
+  box-shadow: 0 0 14px hsl(322 100% 60% / 0.7);
+}
+[data-visual-theme="synthwave"] .blog-title { font-size: clamp(1.6rem, 5.6vw, 2.4rem); line-height: 1.15; letter-spacing: 0.02em; }
+[data-visual-theme="synthwave"] .blog-prose h2 { color: hsl(var(--primary)); font-size: 1.35rem; letter-spacing: 0.03em; }
+[data-visual-theme="synthwave"] .blog-prose pre { border-color: hsl(var(--primary) / 0.5); }
+[data-visual-theme="synthwave"].dark .blog-prose pre { box-shadow: inset 0 0 18px hsl(var(--primary) / 0.08); }
+[data-visual-theme="synthwave"] .blog-prose blockquote { border-color: hsl(184 85% 45%); }
+
+/* ---------- Terminal: sesja `cat wpis.md` ---------- */
+
+[data-visual-theme="terminal"] .blog-sheet {
+  border-color: hsl(var(--primary) / 0.55);
+}
+[data-visual-theme="terminal"] .blog-bar {
+  border-bottom: 1px dashed hsl(var(--primary) / 0.5);
+  background: hsl(var(--primary) / 0.08);
+  color: hsl(var(--foreground));
+}
+[data-visual-theme="terminal"] .blog-bar-label::before {
+  content: "blog$ cat ";
+  color: hsl(var(--primary));
+}
+[data-visual-theme="terminal"] .blog-bar-ctl { display: none; }
+[data-visual-theme="terminal"] .blog-meta::before { content: "# "; color: hsl(var(--primary)); }
+[data-visual-theme="terminal"] .blog-title { font-size: clamp(2rem, 7vw, 2.75rem); line-height: 1.05; }
+[data-visual-theme="terminal"] .blog-title-list::before { content: "$ ls "; color: hsl(var(--primary)); }
+[data-visual-theme="terminal"] .blog-prose { font-size: 0.9375rem; line-height: 1.75; }
+/* Naglowki jak w zrodle markdowna: ## i ###. */
+[data-visual-theme="terminal"] .blog-prose h2 { font-size: 1.6rem; }
+[data-visual-theme="terminal"] .blog-prose h3 { font-size: 1.35rem; }
+[data-visual-theme="terminal"] .blog-prose h2::before { content: "## "; color: hsl(var(--primary)); }
+[data-visual-theme="terminal"] .blog-prose h3::before { content: "### "; color: hsl(var(--primary)); }
+[data-visual-theme="terminal"] .blog-prose :not(pre) > code { background: transparent; border-style: dashed; }
+[data-visual-theme="terminal"] .blog-prose pre {
+  background: hsl(var(--background));
+  border-color: hsl(var(--primary) / 0.5);
+  border-left-width: 3px;
+}
+[data-visual-theme="terminal"] .blog-prose blockquote {
+  border-inline-start-style: dashed;
+  background: transparent;
+  font-style: normal;
+}
+[data-visual-theme="terminal"] .blog-prose li::marker { color: hsl(var(--primary)); }
+[data-visual-theme="terminal"] .blog-prose a { text-decoration-style: dashed; }
+
+/* ---------- Papier: wydruk z szeryfem, linie, inicjal ---------- */
+
+[data-visual-theme="papier"] .blog-sheet {
+  border-color: hsl(var(--border));
+  border-top: 3px double hsl(var(--foreground) / 0.75);
+}
+[data-visual-theme="papier"] .blog-sheet-body { padding-top: 1.75rem; }
+@media (min-width: 640px) {
+  [data-visual-theme="papier"] .blog-sheet-body { padding: 2.75rem 3.5rem 3.5rem; }
+}
+[data-visual-theme="papier"] .blog-head {
+  text-align: center;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid hsl(var(--border));
+}
+[data-visual-theme="papier"] .blog-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.875rem;
+  font-variant: small-caps;
+  letter-spacing: 0.14em;
+  font-size: 0.95rem;
+}
+[data-visual-theme="papier"] .blog-meta::before,
+[data-visual-theme="papier"] .blog-meta::after {
+  content: "";
+  flex: 0 1 3.5rem;
+  height: 1px;
+  background: hsl(var(--border));
+}
+[data-visual-theme="papier"] .blog-title {
+  font-style: italic;
+  font-weight: 600;
+  font-size: clamp(1.9rem, 6.2vw, 2.7rem);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+[data-visual-theme="papier"] .blog-head-list { border-bottom: 0; padding-bottom: 0; }
+[data-visual-theme="papier"] .blog-title-list::after {
+  content: "";
+  display: block;
+  width: 3rem;
+  height: 1px;
+  margin: 0.7rem auto 0;
+  background: hsl(var(--primary));
+}
+[data-visual-theme="papier"] .blog-prose { font-size: 1.125rem; line-height: 1.8; }
+[data-visual-theme="papier"] .blog-prose > p:first-child::first-letter {
+  float: left;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 3.6em;
+  line-height: 0.82;
+  padding: 0.06em 0.1em 0 0;
+  color: hsl(var(--primary));
+}
+[data-visual-theme="papier"] .blog-prose h2 { border-bottom: 1px solid hsl(var(--border)); padding-bottom: 0.25rem; }
+[data-visual-theme="papier"] .blog-prose blockquote {
+  background: transparent;
+  border-inline-start: 0;
+  border-top: 1px solid hsl(var(--border));
+  border-bottom: 1px solid hsl(var(--border));
+  border-radius: 0;
+  padding: 0.5rem 1.25rem;
+  font-size: 1.1em;
+  text-align: center;
+}
+[data-visual-theme="papier"] .blog-prose pre { background: hsl(var(--muted)); border-style: solid; }
+[data-visual-theme="papier"] .blog-prose hr { border-top-style: double; border-top-width: 3px; }
+
+/* ---------- Aurora: szklo nad zorza, gradientowa krawedz ---------- */
+
+[data-visual-theme="aurora"] .blog-sheet {
+  border-radius: 1.25rem;
+}
+[data-visual-theme="aurora"] .blog-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: linear-gradient(90deg, hsl(262 85% 62%), hsl(190 85% 48%), hsl(320 85% 60%));
+}
+[data-visual-theme="aurora"] .blog-title {
+  background: linear-gradient(90deg, hsl(262 80% 50%), hsl(190 85% 34%), hsl(320 80% 48%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  padding-bottom: 0.1em;
+}
+[data-visual-theme="aurora"].dark .blog-title {
+  background-image: linear-gradient(90deg, hsl(262 95% 80%), hsl(175 85% 66%), hsl(320 90% 78%));
+}
+[data-visual-theme="aurora"] .blog-prose pre,
+[data-visual-theme="aurora"] .blog-prose img { border-radius: 0.875rem; }
+[data-visual-theme="aurora"] .blog-prose blockquote { border-radius: 0 0.875rem 0.875rem 0; }
+
+/* ---------- Blueprint: arkusz rysunku z tabliczka ---------- */
+
+[data-visual-theme="blueprint"] .blog-sheet {
+  border-color: hsl(var(--primary) / 0.7);
+  box-shadow: 4px 4px 0 hsl(var(--border) / 0.4);
+  /* Siatka milimetrowa w arkuszu, ledwo widoczna - czytelnosc tekstu bez zmian. */
+  background-image:
+    linear-gradient(hsl(var(--primary) / 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--primary) / 0.05) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+[data-visual-theme="blueprint"] .blog-bar {
+  border-bottom: 1px solid hsl(var(--primary) / 0.7);
+  background: hsl(var(--primary) / 0.08);
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.75rem;
+}
+[data-visual-theme="blueprint"] .blog-bar-label::before { content: "DWG "; color: hsl(var(--primary)); font-weight: 700; }
+[data-visual-theme="blueprint"] .blog-bar-ctl i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1px solid hsl(var(--primary));
+}
+[data-visual-theme="blueprint"] .blog-meta {
+  font-family: var(--font-display);
+  letter-spacing: 0.1em;
+  font-size: 0.8125rem;
+}
+[data-visual-theme="blueprint"] .blog-title { font-size: clamp(1.4rem, 5vw, 2.1rem); line-height: 1.2; }
+/* Linia wymiarowa |<--->| pod tytulem, jak na stronie glownej. */
+[data-visual-theme="blueprint"] .blog-title::after {
+  content: "";
+  display: block;
+  height: 9px;
+  margin-top: 0.6rem;
+  border: solid hsl(var(--primary));
+  border-width: 0 1px;
+  background: linear-gradient(hsl(var(--primary)), hsl(var(--primary))) center / 100% 1px no-repeat;
+}
+[data-visual-theme="blueprint"] .blog-prose h2 { font-size: 1.1rem; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid hsl(var(--primary) / 0.45); padding-bottom: 0.25rem; }
+[data-visual-theme="blueprint"] .blog-prose pre,
+[data-visual-theme="blueprint"] .blog-prose :not(pre) > code { border-style: dashed; border-color: hsl(var(--primary) / 0.6); }
+[data-visual-theme="blueprint"] .blog-prose blockquote { border-inline-start-style: dashed; }
+
+/* ---------- lista wpisow: karty jak kafelki ze strony glownej ---------- */
+
+.blog-card-title { overflow-wrap: anywhere; }
+[data-visual-theme="terminal"] .blog-card-title::before { content: "> "; color: hsl(var(--primary)); }
+[data-visual-theme="terminal"] .blog-card-date::before { content: "# "; color: hsl(var(--primary)); }
+[data-visual-theme="y2k"] .blog-card-title,
+[data-visual-theme="blueprint"] .blog-card-title { font-size: 1.0625rem; line-height: 1.3; letter-spacing: 0.04em; }
+[data-visual-theme="y2k"] .blog-card-title { text-transform: uppercase; }
+[data-visual-theme="blueprint"] .blog-card-date { font-family: var(--font-display); letter-spacing: 0.08em; font-size: 0.8125rem; }
+[data-visual-theme="papier"] .blog-card { border-top: 3px double hsl(var(--foreground) / 0.55); }
+[data-visual-theme="papier"] .blog-card-date { font-variant: small-caps; letter-spacing: 0.12em; font-size: 0.95rem; }
+[data-visual-theme="synthwave"] .blog-card-title { font-size: 1.15rem; letter-spacing: 0.03em; }
+[data-visual-theme="aurora"] .blog-card { border-radius: 1.125rem; }
