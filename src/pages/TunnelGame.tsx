@@ -220,7 +220,7 @@ const TunnelGame = () => {
               <span className="text-cyan-300 text-xs ml-1">🛡</span>
             )}
           </span>
-          <span className="text-sky-200/50">REKORD {best}</span>
+          <span className="text-sky-200/70">REKORD {best}</span>
         </div>
 
         {/* Canvas */}
@@ -270,11 +270,11 @@ const TunnelGame = () => {
                         : "Steruj W A S D. Unikaj ostrzy, zbieraj kryształy i tarcze."}
                     </p>
                   </div>
-                  <div className="flex gap-5 text-xs text-sky-200/50 font-mono">
+                  <div className="flex gap-5 text-xs text-sky-200/70 font-mono">
                     <span>🟡 kryształ = 50 pkt</span>
                     <span>🛡 tarcza = 1 ocalenie</span>
                   </div>
-                  <div className="text-[10px] text-sky-200/35 font-mono">4 strefy · coraz szybciej · bramki zaczynają wirować</div>
+                  <div className="text-[10px] text-sky-200/70 font-mono">4 strefy · coraz szybciej · bramki zaczynają wirować</div>
                   <Button onClick={startGame} className="mt-1">Start</Button>
                 </>
               ) : (
@@ -298,7 +298,7 @@ const TunnelGame = () => {
         {/* Dolne kontrolki */}
         <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
           <div className="flex items-center gap-2 text-sm">
-            <span className="text-sky-200/50">Sterowanie:</span>
+            <span className="text-sky-200/70">Sterowanie:</span>
             {(["auto", "pc", "touch"] as Mode[]).map((m) => (
               <button
                 key={m}
@@ -313,7 +313,7 @@ const TunnelGame = () => {
               </button>
             ))}
           </div>
-          <span className="text-xs text-sky-200/35 font-mono">{Math.round(stats.speed)} j/s</span>
+          <span className="text-xs text-sky-200/70 font-mono">{Math.round(stats.speed)} j/s</span>
         </div>
 
         <PageFooter />

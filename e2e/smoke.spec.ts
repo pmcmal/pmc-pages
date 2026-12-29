@@ -38,7 +38,7 @@ const routes: Route[] = [
   { path: "/blog/nie-ma-takiego-wpisu", title: /— PMCmalec$/, h1: true },
   { path: "/admin", title: /^Panel admina — PMCmalec$/, h1: true },
   { path: "/laboratorium", h1: true },
-  { path: "/lyrics-finder", noHeading: "text=/lyrics finder/i" },
+  { path: "/lyrics-finder", h1: true },
   { path: "/cv-generator" },
   { path: "/tunel", h1: true },
   { path: "/sprawa-magazynu" },
@@ -46,7 +46,7 @@ const routes: Route[] = [
   { path: "/kalendarz-cytatow" },
   { path: "/galeria", allowErrors: [/Gallery fetch error/] },
   { path: "/kwarantanna", h1: true },
-  { path: "/zegar-literacki", noHeading: "blockquote" },
+  { path: "/zegar-literacki", h1: true },
   {
     path: "/takiej/strony/nie-ma",
     title: /^404 — PMCmalec$/,
@@ -73,6 +73,9 @@ for (const route of routes) {
           : page.locator("h1, h2, h3, [role=heading]").first();
       await expect(heading).toBeVisible();
       await expect(heading).not.toHaveText("");
+
+      // Dokladnie jeden landmark <main> (a11y: landmark-one-main, bez zagniezdzen).
+      await expect(page.locator("main")).toHaveCount(1);
 
       // Tytul: ustawiany w useEffect, wiec web-first assertion (z ponawianiem).
       if (route.title) {

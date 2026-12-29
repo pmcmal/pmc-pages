@@ -5,9 +5,19 @@ on:
     branches: [main]
   pull_request:
 
+# Token GITHUB_TOKEN tylko do odczytu - zaden job nie pisze do repo.
+# Nowy push na ten sam branch/PR anuluje poprzedni przebieg.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 

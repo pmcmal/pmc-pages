@@ -11,7 +11,7 @@ export const PageFooter = () => {
           href="https://pl.linkedin.com/in/pmcmalec"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary hover:underline underline-offset-2"
+          className="text-primary underline underline-offset-2 hover:no-underline"
         >
           LinkedIn
         </a>{" "}
@@ -20,13 +20,13 @@ export const PageFooter = () => {
           href="https://github.com/pmcmal"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary hover:underline underline-offset-2"
+          className="text-primary underline underline-offset-2 hover:no-underline"
         >
           GitHub
         </a>{" "}
         ·{" "}
         {/* Piaskownica = publiczna lista eksperymentow (beta) pod /laboratorium. */}
-        <Link to="/laboratorium" className="text-primary hover:underline underline-offset-2">
+        <Link to="/laboratorium" className="text-primary underline underline-offset-2 hover:no-underline">
           {t("footer.sandbox")}
         </Link>
       </div>
@@ -36,7 +36,7 @@ export const PageFooter = () => {
           href="https://tipped.pl/pmcmalec"
           target="_blank"
           rel="noopener noreferrer"
-          className="text-primary hover:underline underline-offset-2"
+          className="text-primary underline underline-offset-2 hover:no-underline"
         >
           tipped.pl/pmcmalec
         </a>
