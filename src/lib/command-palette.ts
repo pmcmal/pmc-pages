@@ -49,6 +49,7 @@ export const PALETTE_PAGES: readonly PalettePage[] = [
   { path: "/narzedzia", titleKey: "projects.narzedzia.title" },
   { path: "/kwarantanna", titleKey: "projects.kwarantanna.title" },
   { path: "/zegar-literacki", titleKey: "projects.zegarLiteracki.title" },
+  { path: "/prywatnosc", titleKey: "privacy.title" },
 ];
 
 export interface PaletteBlogPost {
