@@ -17,6 +17,8 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     // SW z vite-plugin-pwa cache'owalby odpowiedzi miedzy testami.
     serviceWorkers: "block",
+    // i18n wybiera jezyk z navigator.language; testy zakladaja polski interfejs.
+    locale: "pl-PL",
     trace: "retain-on-failure",
   },
   projects: [
