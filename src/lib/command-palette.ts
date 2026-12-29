@@ -21,7 +21,8 @@ export interface PaletteItem {
 }
 
 // Trasy z App.tsx widoczne w palecie. Pomijamy /admin (nie reklamujemy panelu),
-// /blog/:slug (wpisy sa osobna grupa) i "*". Klucz = klucz tlumaczenia tytulu:
+// /blog/:slug (wpisy sa osobna grupa), "*" oraz trasy z Disallow w robots.txt
+// (piaskownice, ktorych celowo nie promujemy). Klucz = klucz tlumaczenia tytulu:
 // kafelki z Index.tsx maja go w projects.<key>.title, reszta w palette.page*.
 // Test w command-palette.test.ts pilnuje zgodnosci z App.tsx i Index.tsx.
 export interface PalettePage {
@@ -33,7 +34,6 @@ export const PALETTE_PAGES: readonly PalettePage[] = [
   { path: "/", titleKey: "palette.pageHome" },
   { path: "/blog", titleKey: "palette.pageBlog" },
   { path: "/laboratorium", titleKey: "palette.pageLab" },
-  { path: "/galeria", titleKey: "palette.pageGallery" },
   { path: "/powershell-generator", titleKey: "projects.powershell.title" },
   { path: "/philosopher-coach", titleKey: "projects.philosopher.title" },
   { path: "/recipe-generator", titleKey: "projects.recipe.title" },
@@ -49,7 +49,6 @@ export const PALETTE_PAGES: readonly PalettePage[] = [
   { path: "/narzedzia", titleKey: "projects.narzedzia.title" },
   { path: "/kwarantanna", titleKey: "projects.kwarantanna.title" },
   { path: "/zegar-literacki", titleKey: "projects.zegarLiteracki.title" },
-  { path: "/sprawa-magazynu", titleKey: "palette.pageDetective" },
 ];
 
 export interface PaletteBlogPost {

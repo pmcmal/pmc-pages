@@ -34,9 +34,10 @@ const posts = [
 ];
 
 describe("PALETTE_PAGES", () => {
-  it("pokrywa trasy z App.tsx poza /admin, /blog/:slug i *", () => {
+  it("pokrywa trasy z App.tsx poza /blog/:slug, * i Disallow z robots.txt", () => {
     const routes = [...read("src/App.tsx").matchAll(/<Route path="([^"]+)"/g)].map((m) => m[1]);
-    const expected = routes.filter((r) => r !== "/admin" && r !== "*" && !r.includes(":")).sort();
+    const hidden = new Set([...read("public/robots.txt").matchAll(/^Disallow: (\S+)/gm)].map((m) => m[1]));
+    const expected = routes.filter((r) => !hidden.has(r) && r !== "*" && !r.includes(":")).sort();
     expect(PALETTE_PAGES.map((p) => p.path).sort()).toEqual(expected);
   });
 
