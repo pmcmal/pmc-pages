@@ -1,0 +1,145 @@
+// Ekonomia: wartosc i sprzedaz czesci, sprzedaz roweru z premia za zasieg, targ,
+// zuzycie po jezdzie i "fucha u sasiada". Funkcje sa czyste: biora SaveState,
+// zwracaja nowy (React lubi niemutowany stan, a testy tez).
+import { rng } from "../track";
+import type { BikeBuild, Part, PartSlot, RideSummary, SaveState } from "../types";
+import { CATALOG, entriesFor, makePart, type Tier } from "./catalog";
+
+export const SLOTS: PartSlot[] = ["frame", "motor", "battery", "controller", "tires"];
+export const MARKET_SIZE = 6;
+export const SIDE_GIG_PAY = 100;
+/** Zl premii za kazdy km najlepszego zasiegu roweru. */
+export const RANGE_BONUS_PER_KM = 25;
+
+export const partValue = (p: Part) => Math.round(p.basePrice * (0.3 + 0.6 * p.condition));
+export const partSellPrice = (p: Part) => Math.round(partValue(p) * 0.5);
+export const offerPrice = (p: Part) => Math.round(p.basePrice * (0.35 + 0.55 * p.condition));
+
+export const mountedParts = (build: BikeBuild): Part[] => SLOTS.flatMap((s) => (build[s] ? [build[s] as Part] : []));
+export const buildValue = (build: BikeBuild) => mountedParts(build).reduce((a, p) => a + partValue(p), 0);
+export const emptyBuild = (): BikeBuild => ({ frame: null, motor: null, battery: null, controller: null, tires: null });
+
+/** Najwyzszy odblokowany poziom towaru (wyzwania wiatrak/jezioro/powiat). */
+export function unlockedTier(completed: readonly string[]): Tier {
+  if (completed.includes("powiat")) return 3;
+  if (completed.includes("jezioro")) return 2;
+  if (completed.includes("wiatrak")) return 1;
+  return 0;
+}
+
+/** Cena roweru = 70% wartosci czesci + premia za zasieg (nie wiecej niz wartosc czesci). */
+export function bikeSellPrice(save: SaveState): number {
+  const value = buildValue(save.build);
+  if (value <= 0) return 0;
+  const km = (save.bikeBestDistance ?? 0) / 1000;
+  const bonus = Math.min(value, RANGE_BONUS_PER_KM * km);
+  return Math.round(value * 0.7 + bonus);
+}
+
+export function sellBike(save: SaveState): { save: SaveState; price: number } {
+  const price = bikeSellPrice(save);
+  if (mountedParts(save.build).length === 0) return { save, price: 0 };
+  return {
+    price,
+    save: { ...save, money: save.money + price, build: emptyBuild(), bikesSold: save.bikesSold + 1, bikeBestDistance: 0 },
+  };
+}
+
+export function sellPart(save: SaveState, partId: string): SaveState {
+  const p = save.inventory.find((x) => x.id === partId);
+  if (!p) return save;
+  return { ...save, money: save.money + partSellPrice(p), inventory: save.inventory.filter((x) => x.id !== partId) };
+}
+
+export function buyPart(save: SaveState, partId: string): SaveState {
+  const p = save.market.find((x) => x.id === partId);
+  if (!p || save.money < offerPrice(p)) return save;
+  return {
+    ...save,
+    money: save.money - offerPrice(p),
+    market: save.market.filter((x) => x.id !== partId),
+    inventory: [...save.inventory, p],
+  };
+}
+
+/** Montaz z magazynu; stara czesc z gniazda wraca do magazynu. Zmiana roweru zeruje rekord zasiegu. */
+export function mountPart(save: SaveState, partId: string): SaveState {
+  const p = save.inventory.find((x) => x.id === partId);
+  if (!p) return save;
+  const old = save.build[p.slot];
+  const inventory = save.inventory.filter((x) => x.id !== partId);
+  if (old) inventory.push(old);
+  return { ...save, build: { ...save.build, [p.slot]: p }, inventory, bikeBestDistance: 0 };
+}
+
+export function unmountPart(save: SaveState, slot: PartSlot): SaveState {
+  const old = save.build[slot];
+  if (!old) return save;
+  return { ...save, build: { ...save.build, [slot]: null }, inventory: [...save.inventory, old], bikeBestDistance: 0 };
+}
+
+/** Odswieza targ: 6 ofert, stan 0.5-1.0; zawsze tania oferta w kazdym gniezdzie, w ktorym gracz nic nie ma. */
+export function refreshMarket(save: SaveState): SaveState {
+  const maxTier = unlockedTier(save.completedChallenges);
+  const rand = rng((save.nextId * 7919 + save.ridesCount * 104729 + save.bikesSold * 31) >>> 0);
+  let nextId = save.nextId;
+  const offers: Part[] = [];
+  const cond = () => 0.5 + rand() * 0.5;
+
+  for (const slot of SLOTS) {
+    const have = save.build[slot] || save.inventory.some((p) => p.slot === slot);
+    if (have) continue;
+    const cheapest = entriesFor(slot, maxTier).reduce((a, b) => (b.part.basePrice < a.part.basePrice ? b : a));
+    offers.push(makePart(cheapest.part.catalogId, nextId++, cond()));
+  }
+  const pool = CATALOG.filter((e) => e.tier <= maxTier);
+  // Wagi: im wyzszy odblokowany poziom, tym chetniej pojawia sie w ofercie.
+  const weights = pool.map((e) => 1 + e.tier);
+  const total = weights.reduce((a, b) => a + b, 0);
+  while (offers.length < MARKET_SIZE) {
+    let r = rand() * total;
+    let idx = 0;
+    while (idx < pool.length - 1 && r >= weights[idx]) r -= weights[idx++];
+    offers.push(makePart(pool[idx].part.catalogId, nextId++, cond()));
+  }
+  return { ...save, market: offers, nextId };
+}
+
+/** Zuzycie po jezdzie: opony 0.4%/km, bateria 1% na jazde, reszta 0.1%/km + dziury. */
+export function applyWear(build: BikeBuild, summary: RideSummary): BikeBuild {
+  const km = summary.distance / 1000;
+  const worn = <P extends Part>(p: P | null, loss: number): P | null =>
+    p ? { ...p, condition: Math.max(0.05, p.condition - loss) } : null;
+  const hits = summary.obstaclesHit * 0.005;
+  return {
+    frame: worn(build.frame, 0.001 * km + hits),
+    motor: worn(build.motor, 0.001 * km),
+    battery: worn(build.battery, 0.01),
+    controller: worn(build.controller, 0.001 * km),
+    tires: worn(build.tires, 0.004 * km + hits),
+  };
+}
+
+/** Najtansza pozycja na targu dla gniazda (lub null). */
+function cheapestOffer(save: SaveState, slot: PartSlot): number | null {
+  const prices = save.market.filter((p) => p.slot === slot).map(offerPrice);
+  return prices.length ? Math.min(...prices) : null;
+}
+
+/** Utknal: rower niekompletny, brakujacych czesci nie ma w magazynie i nie stac na najtansze oferty. */
+export function needsSideGig(save: SaveState): boolean {
+  let need = 0;
+  let missing = false;
+  for (const slot of SLOTS) {
+    if (save.build[slot] || save.inventory.some((p) => p.slot === slot)) continue;
+    missing = true;
+    const c = cheapestOffer(save, slot);
+    // brak oferty na targu to tez utkniecie (nie ma za co ani co kupic)
+    need += c ?? Number.POSITIVE_INFINITY;
+  }
+  return missing && save.money < need;
+}
+
+export function sideGig(save: SaveState): SaveState {
+  return needsSideGig(save) ? { ...save, money: save.money + SIDE_GIG_PAY } : save;
+}

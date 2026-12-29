@@ -87,7 +87,7 @@ export interface BikeStats {
   packVoltage: number;
   /** Energia uzyteczna pakietu [Wh] (po stanie ogniw). */
   energyWh: number;
-  /** Moc maks. na kole [W] = min(silnik*1.5, V*min(I_sterownika, I_baterii)) * sprawnosc. */
+  /** Moc maks. na kole [W] = min(silnik*1.3, V*min(I_sterownika, I_baterii)) * sprawnosc. */
   maxWheelPower: number;
   efficiency: number;
   cda: number;
@@ -98,6 +98,12 @@ export interface BikeStats {
   estimatedRangeKm: number;
   /** Ostrzezenia do pokazania w garazu: klucze i18n, np. "erower.warn.voltageMismatch". */
   warnings: string[];
+  /** Pola opcjonalne dla fizyki jazdy (sim/ride.ts); render ich nie potrzebuje. */
+  batteryChemistry?: "lead" | "li-ion" | "lifepo4";
+  /** Maks. prad ciagly pakietu [A]. */
+  packMaxA?: number;
+  packVoltageNominal?: number;
+  motorKind?: "hub" | "mid";
 }
 
 /** Wejscie z klawiatury/dotyku/pada w danej klatce (render/ zbiera, sim/ konsumuje). */
@@ -190,6 +196,8 @@ export interface SaveState {
   bikesSold: number;
   /** Licznik do nadawania id czesciom. */
   nextId: number;
+  /** Najlepszy dystans [m] obecnym rowerem (zeruje sie przy zmianie czesci i sprzedazy); premia za zasieg. */
+  bikeBestDistance?: number;
 }
 
 /** Kontekst kroku symulacji. */

@@ -1,0 +1,33 @@
+// Rozliczenie jazdy w jednym miejscu: statystyki, rekordy, wyzwania, zuzycie, nowy targ.
+// Czysta funkcja, zeby ekran wyniku mogl policzyc ja raz (memo) i zapisac raz (efekt z guardem).
+import type { RideSummary, SaveState } from "../types";
+import { computeStats } from "./bike";
+import { award, checkRide, type Challenge } from "./challenges";
+import { applyWear, refreshMarket } from "./economy";
+
+export interface RideOutcome {
+  save: SaveState;
+  completed: Challenge[];
+  /** Nowy rekord dystansu (ogolny). */
+  record: boolean;
+  /** Zarobek z nagrod za wyzwania [zl]. */
+  reward: number;
+}
+
+export function processRide(save: SaveState, summary: RideSummary): RideOutcome {
+  const bikeMass = computeStats(save.build).mass;
+  const completed = checkRide(save, { summary, bikeMass });
+  const record = summary.distance > save.bestDistance && summary.distance > 0;
+  let next: SaveState = {
+    ...save,
+    ridesCount: save.ridesCount + 1,
+    bestDistance: Math.max(save.bestDistance, summary.distance),
+    bikeBestDistance: Math.max(save.bikeBestDistance ?? 0, summary.distance),
+    build: applyWear(save.build, summary),
+  };
+  const before = next.money;
+  next = award(next, completed);
+  const reward = next.money - before;
+  next = refreshMarket(next);
+  return { save: next, completed, record, reward };
+}
