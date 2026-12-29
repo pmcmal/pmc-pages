@@ -5,7 +5,8 @@ import { defineConfig, devices } from "@playwright/test";
 // Lokalnie: BROWSER_PATH wskazuje Chromium/Thorium (Playwright nie zawsze ma wlasny),
 // w CI uzywany jest Chromium z "playwright install".
 const executablePath = process.env.BROWSER_PATH || undefined;
-const PORT = 4173;
+// E2E_PORT: gdy kilka worktree naraz uruchamia testy, port 4173 bywa zajety cudzym podgladem.
+const PORT = Number(process.env.E2E_PORT) || 4173;
 
 export default defineConfig({
   testDir: "e2e",
