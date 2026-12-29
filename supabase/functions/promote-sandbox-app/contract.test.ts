@@ -140,6 +140,12 @@ describe("promote-sandbox-app: przepisywanie zrodel", () => {
     expect(out).toContain("Disallow: /admin");
     expect(() => api.removeRobotsDisallow(src, "/nie-ma")).toThrow();
   });
+
+  it("removeRobotsDisallow nie ucina dluzszej sciezki o tym samym prefiksie", () => {
+    const src = "User-agent: *\nDisallow: /gal\nDisallow: /galeria\n";
+    const out = api.removeRobotsDisallow(src, "/gal");
+    expect(out).toBe("User-agent: *\nDisallow: /galeria\n");
+  });
 });
 
 describe("promote-sandbox-app: walidacja wejscia", () => {
