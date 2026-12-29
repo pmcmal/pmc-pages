@@ -47,7 +47,9 @@ export default defineConfig(() => ({
   plugins: [
     react(),
     VitePWA({
-      registerType: "autoUpdate",
+      // "prompt": nowy SW czeka na zgode odwiedzajacego (toast w src/lib/register-sw.ts),
+      // zamiast cicho przejmowac strone w trakcie pracy.
+      registerType: "prompt",
       // Rejestracja recznie w main.tsx, tylko w produkcji (w dev SW tylko by przeszkadzal).
       injectRegister: false,
       // Ikony i tak lapie globPatterns - bez tego trafialyby do precache dwa razy.

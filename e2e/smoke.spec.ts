@@ -40,6 +40,7 @@ const routes: Route[] = [
   { path: "/blog/nie-ma-takiego-wpisu", title: /— PMCmalec$/, h1: true },
   { path: "/admin", title: /^Panel admina — PMCmalec$/, h1: true },
   { path: "/laboratorium", h1: true },
+  { path: "/prywatnosc", title: /^Polityka prywatności — PMCmalec$/, h1: true },
   { path: "/lyrics-finder", h1: true },
   { path: "/cv-generator" },
   { path: "/tunel", h1: true },

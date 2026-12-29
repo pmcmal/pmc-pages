@@ -29,6 +29,7 @@ const Gallery = lazy(() => import("./pages/Gallery"));
 const Kwarantanna = lazy(() => import("./pages/Kwarantanna"));
 const LiteraryClock = lazy(() => import("./pages/LiteraryClock"));
 const Laboratorium = lazy(() => import("./pages/Laboratorium"));
+const Privacy = lazy(() => import("./pages/Privacy"));
 
 const AppRoutes = () => (
   <Routes>
@@ -45,6 +46,7 @@ const AppRoutes = () => (
     <Route path="/blog/:slug" element={<BlogPost />} />
     <Route path="/admin" element={<Admin />} />
     <Route path="/laboratorium" element={<Laboratorium />} />
+    <Route path="/prywatnosc" element={<Privacy />} />
     {/* Piaskownica: strony gotowe technicznie, jeszcze niepromowane na strone glowna - patrz src/lib/sandbox-apps.ts */}
     <Route path="/lyrics-finder" element={<LyricsFinder />} />
     <Route path="/cv-generator" element={<CVGenerator />} />
