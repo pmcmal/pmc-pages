@@ -87,6 +87,7 @@ export const resources = {
       pwa: {
         updateAvailable: "Jest nowa wersja strony.",
         refresh: "Odśwież",
+        later: "Później",
       },
       privacy: {
         metaTitle: "Polityka prywatności",
@@ -257,6 +258,7 @@ export const resources = {
       pwa: {
         updateAvailable: "A new version of the site is available.",
         refresh: "Refresh",
+        later: "Later",
       },
       privacy: {
         metaTitle: "Privacy policy",

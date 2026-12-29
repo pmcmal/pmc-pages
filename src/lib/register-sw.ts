@@ -21,6 +21,8 @@ export function setupServiceWorker(): void {
         id: TOAST_ID,
         // Bez automatycznego znikania - decyzja nalezy do odwiedzajacego.
         duration: Infinity,
+        // "Pozniej" chowa toast; wroci przy nastepnym wykryciu nowej wersji.
+        cancel: { label: i18n.t("pwa.later"), onClick: () => {} },
         action: {
           label: i18n.t("pwa.refresh"),
           onClick: () => {
