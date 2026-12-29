@@ -35,8 +35,9 @@ window.addEventListener("vite:preloadError", (event) => {
 createRoot(document.getElementById("root")!).render(<App />);
 
 // Service worker (vite-plugin-pwa) tylko w buildzie produkcyjnym - w dev
-// cache'owanie modulow tylko by przeszkadzalo. autoUpdate: nowa wersja strony
-// aktywuje sie sama przy kolejnym wejsciu/odswiezeniu.
+// cache'owanie modulow tylko by przeszkadzalo. registerType "prompt": nowa wersja
+// czeka, a toast (src/lib/register-sw.ts) pyta, czy odswiezyc - bez cichego
+// przeladowania w trakcie pracy. Modul jest leniwy, wiec nie wchodzi do glownego bundla.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  void import("virtual:pwa-register").then(({ registerSW }) => registerSW({ immediate: true }));
+  void import("./lib/register-sw").then(({ setupServiceWorker }) => setupServiceWorker());
 }

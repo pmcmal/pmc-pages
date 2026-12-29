@@ -57,6 +57,10 @@ export const resources = {
         reload: "Odśwież",
         home: "Strona główna",
       },
+      pwa: {
+        updateAvailable: "Jest nowa wersja strony.",
+        refresh: "Odśwież",
+      },
       footer: {
         createdBy: "Stworzył Paweł Malec ®",
         support: "Jeśli chcesz mnie wesprzeć",
@@ -139,6 +143,10 @@ export const resources = {
         body: "This page could not be displayed. Reload it or go back to the home page.",
         reload: "Reload",
         home: "Home page",
+      },
+      pwa: {
+        updateAvailable: "A new version of the site is available.",
+        refresh: "Refresh",
       },
       footer: {
         createdBy: "Built by Paweł Malec ®",
