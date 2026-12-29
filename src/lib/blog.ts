@@ -8,7 +8,7 @@ export interface BlogPost {
   draft: boolean;
 }
 
-function parseFrontmatter(raw: string): { data: Record<string, string>; content: string } {
+export function parseFrontmatter(raw: string): { data: Record<string, string>; content: string } {
   const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   if (!match) return { data: {}, content: raw };
   const [, frontmatter, content] = match;
