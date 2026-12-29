@@ -231,11 +231,11 @@ const PortfolioStore = () => {
             </header>
 
             {/* Products Grid */}
-            <main className="container mx-auto max-w-6xl px-4 py-12 flex-grow">
+            <div className="container mx-auto max-w-6xl px-4 py-12 flex-grow">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                     {renderProducts()}
                 </div>
-            </main>
+            </div>
 
             {/* Footer */}
             <footer className="border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 py-8 mt-auto">

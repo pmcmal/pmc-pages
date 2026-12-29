@@ -35,7 +35,7 @@ written.
 | `/electronic-project-generator` | Electronics project idea generator | ✅ |
 | `/lyrics-finder` | Song lyrics search, retro Winamp styling | ✅ (lyrics APIs) |
 | `/cv-generator` | CV builder — 5 templates, live preview, PDF via print | — |
-| `/blog`, `/blog/:slug` | Blog, posts are Markdown files in `content/blog/` | — |
+| `/blog`, `/blog/:slug` | Blog, posts are Markdown files in `content/blog/`; styled per visual theme | — |
 | `/short-ai-course` | Short interactive AI course with quiz & simulator | — |
 | `/weather-forecast-ai` | Smart Weather (OpenWeatherMap, simulated fallback) | — |
 | `/portfolio-store` | Terminal-styled demo store | — |
@@ -51,10 +51,12 @@ written.
 
 - React 18 + TypeScript, Vite 6
 - Tailwind CSS + [shadcn/ui](https://ui.shadcn.com/) (components in `src/components/ui/` — regenerate via the shadcn CLI, don't hand-edit)
-- React Router — all routes defined in [`src/App.tsx`](src/App.tsx)
+- React Router 7 — all routes defined in [`src/App.tsx`](src/App.tsx)
+- Self-hosted fonts ([Fontsource](https://fontsource.org/)) — no requests to Google Fonts; a theme's font is loaded only when that theme is active
 - i18next — Polish/English, strings in [`src/i18n.ts`](src/i18n.ts)
-- react-markdown + remark-gfm for blog rendering
+- react-markdown + remark-gfm for blog rendering (raw HTML is sanitized)
 - Supabase Edge Functions (Deno) in `supabase/functions/*`
+- Vitest (unit tests) + Playwright (browser tests)
 
 ## Running locally
 
@@ -69,10 +71,27 @@ pnpm dev                     # http://localhost:8080
 Other useful commands:
 
 ```bash
-pnpm build       # production build into dist/
+pnpm build       # production build into dist/ (+ sitemap, RSS and per-route HTML shells)
 pnpm lint        # eslint
+pnpm test        # unit tests (Vitest)
+pnpm test:e2e    # browser tests (Playwright) against the built site - run pnpm build first
 pnpm preview     # preview the production build
+pnpm indexnow    # after a deploy: submit sitemap URLs to Bing/Yandex via IndexNow
 ```
+
+## Tests
+
+- **Unit (Vitest)** — the AI response parsers (browser and Deno copies are tested
+  against each other), the SSE stream, blog frontmatter, PL/EN i18n key parity, the
+  contract between `promote-sandbox-app` and the files it rewrites, and the logic of
+  the apps and games (`src/lib/*`).
+- **Browser (Playwright)** — every route on desktop and phone: the page renders,
+  throws nothing, has a title, one `<main>` and no horizontal scroll; plus key flows
+  (search and filters, PL/EN, themes, blog, games start, a generator with a stubbed
+  answer, the error screen when a chunk fails to load). External requests are
+  blocked or stubbed, so the tests need no keys and no network.
+- If Playwright's own Chromium is not available, point it at any Chromium build:
+  `BROWSER_PATH=/path/to/chrome pnpm test:e2e`.
 
 ## AI backend (Supabase + OpenRouter)
 
@@ -144,8 +163,13 @@ Vercel deploy — the panel does not change the live site directly.
 
 ## Deploy
 
-The project is configured for [Vercel](https://vercel.com) (`vercel.json`
-rewrites every path to `index.html` for React Router). Environment variables
+The project is configured for [Vercel](https://vercel.com). After `vite build`,
+`scripts/postbuild-seo.mjs` writes `sitemap.xml`, `rss.xml` and a small HTML
+shell for every route and blog post (its own title, description, canonical or
+`noindex`), and `vercel.json` maps `/<route>` to that shell. There is no
+catch-all to `index.html`, so an unknown URL returns a real 404 — which also means
+a new route in `src/App.tsx` must be a plain `path="/name"` (the build fails
+otherwise). Hashed files in `/assets` are cached as immutable. Environment variables
 (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_OPENWEATHERMAP_API_KEY`)
 need to be set in the Vercel project dashboard.
 
@@ -169,8 +193,11 @@ is exactly when they would be needed, so the Vercel cron is the primary one.
   in `src/pages/Index.tsx`.
 - `vercel.json` sets baseline security headers (`X-Content-Type-Options`,
   `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
-- CI (`.github/workflows/ci.yml`) runs typecheck, lint and build on every
-  push/PR.
+- Fonts are served from the site itself, so visitors' IPs don't go to Google.
+- CI (`.github/workflows/ci.yml`) runs typecheck, lint, unit tests, a Deno type
+  check of the edge functions, the build and the browser tests on every push/PR.
+  The workflows have a read-only `GITHUB_TOKEN`, and the actions are pinned to
+  commit SHAs (Dependabot proposes updates monthly).
 
 ## License
 
@@ -203,7 +230,7 @@ w trakcie pisania.
 | `/electronic-project-generator` | Generator pomysłów na projekty elektroniczne | ✅ |
 | `/lyrics-finder` | Wyszukiwarka tekstów piosenek w stylu retro Winamp | ✅ (API z tekstami) |
 | `/cv-generator` | Kreator CV — 5 szablonów, podgląd na żywo, PDF przez drukowanie | — |
-| `/blog`, `/blog/:slug` | Blog, wpisy to pliki Markdown w `content/blog/` | — |
+| `/blog`, `/blog/:slug` | Blog, wpisy to pliki Markdown w `content/blog/`; wygląd zgodny z motywem | — |
 | `/short-ai-course` | Krótki, interaktywny kurs AI z quizem i symulatorem | — |
 | `/weather-forecast-ai` | Inteligentna Pogoda (OpenWeatherMap, z symulowanym fallbackiem) | — |
 | `/portfolio-store` | Demo sklepu WWW w stylu terminala | — |
@@ -219,10 +246,12 @@ w trakcie pisania.
 
 - React 18 + TypeScript, Vite 6
 - Tailwind CSS + [shadcn/ui](https://ui.shadcn.com/) (komponenty w `src/components/ui/` — nie edytować ręcznie, tylko przez shadcn CLI)
-- React Router — wszystkie trasy zdefiniowane w [`src/App.tsx`](src/App.tsx)
+- React Router 7 — wszystkie trasy zdefiniowane w [`src/App.tsx`](src/App.tsx)
+- Fonty na własnym serwerze ([Fontsource](https://fontsource.org/)) — zero zapytań do Google Fonts; krój motywu ładuje się dopiero, gdy motyw jest aktywny
 - i18next — polski i angielski, teksty w [`src/i18n.ts`](src/i18n.ts)
-- react-markdown + remark-gfm do renderowania bloga
+- react-markdown + remark-gfm do renderowania bloga (surowy HTML jest sanityzowany)
 - Supabase Edge Functions (Deno) w `supabase/functions/*`
+- Vitest (testy jednostkowe) + Playwright (testy w przeglądarce)
 
 ## Uruchomienie lokalnie
 
@@ -237,10 +266,28 @@ pnpm dev                     # http://localhost:8080
 Inne przydatne komendy:
 
 ```bash
-pnpm build       # build produkcyjny do dist/
+pnpm build       # build produkcyjny do dist/ (+ sitemap, RSS i skorupy HTML tras)
 pnpm lint        # eslint
+pnpm test        # testy jednostkowe (Vitest)
+pnpm test:e2e    # testy w przeglądarce (Playwright) na zbudowanej stronie - najpierw pnpm build
 pnpm preview     # podgląd builda produkcyjnego
+pnpm indexnow    # po wdrożeniu: zgłoszenie adresów z sitemap do Binga/Yandexa (IndexNow)
 ```
+
+## Testy
+
+- **Jednostkowe (Vitest)** — parsery odpowiedzi AI (kopia przeglądarkowa i Deno
+  testowane względem siebie), strumień SSE, frontmatter bloga, zgodność kluczy
+  i18n PL/EN, kontrakt między `promote-sandbox-app` a plikami, które przepisuje,
+  oraz logika apek i gier (`src/lib/*`).
+- **W przeglądarce (Playwright)** — każda podstrona na komputerze i telefonie:
+  renderuje się, nie rzuca wyjątku, ma tytuł, jeden `<main>` i brak poziomego
+  scrolla; do tego kluczowe ścieżki (wyszukiwarka i filtry, PL/EN, motywy, blog,
+  start gier, generator z podstawioną odpowiedzią, ekran błędu przy nieudanym
+  ładowaniu kawałka strony). Zapytania zewnętrzne są blokowane albo podstawiane,
+  więc testy nie potrzebują kluczy ani sieci.
+- Gdy własny Chromium Playwrighta nie działa, można wskazać dowolną przeglądarkę
+  na Chromium: `BROWSER_PATH=/sciezka/do/chrome pnpm test:e2e`.
 
 ## Backend AI (Supabase + OpenRouter)
 
@@ -313,8 +360,13 @@ Vercelu — panel nie zmienia działającej strony bezpośrednio.
 
 ## Deploy
 
-Projekt jest skonfigurowany pod [Vercel](https://vercel.com) (`vercel.json`
-przepisuje każdą ścieżkę na `index.html` dla React Routera). Zmienne
+Projekt jest skonfigurowany pod [Vercel](https://vercel.com). Po `vite build`
+skrypt `scripts/postbuild-seo.mjs` zapisuje `sitemap.xml`, `rss.xml` i małą
+„skorupę” HTML dla każdej trasy i wpisu (własny tytuł, opis, canonical albo
+`noindex`), a `vercel.json` kieruje `/<trasa>` do tej skorupy. Nie ma już
+przekierowania wszystkiego na `index.html`, więc nieznany adres daje prawdziwe
+404 — dlatego nowa trasa w `src/App.tsx` musi mieć zwykłe `path="/nazwa"`
+(inaczej build się wywali). Pliki z hashem w `/assets` mają cache „immutable”. Zmienne
 środowiskowe (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
 `VITE_OPENWEATHERMAP_API_KEY`) trzeba ustawić w panelu projektu na Vercelu.
 
@@ -340,8 +392,11 @@ cron Vercela.
 - `vercel.json` ustawia podstawowe nagłówki bezpieczeństwa
   (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`,
   `Permissions-Policy`).
-- CI (`.github/workflows/ci.yml`) uruchamia typecheck, lint i build przy każdym
-  pushu i PR-ze.
+- Fonty są serwowane z samej strony, więc IP odwiedzających nie trafia do Google.
+- CI (`.github/workflows/ci.yml`) uruchamia typecheck, lint, testy jednostkowe,
+  sprawdzenie typów edge functions w Deno, build i testy w przeglądarce przy
+  każdym pushu i PR-ze. Workflowy mają `GITHUB_TOKEN` tylko do odczytu, a akcje są
+  przypięte do SHA commitów (Dependabot co miesiąc proponuje aktualizacje).
 
 ## Licencja
 

@@ -25,3 +25,8 @@ dist-ssr
 *.sln
 *.sw?
 .claude-notes.md
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/

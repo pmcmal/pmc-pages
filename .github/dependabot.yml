@@ -1,0 +1,9 @@
+# Akcje w workflowach sa przypiete do SHA (odporne na przejecie tagu), wiec same
+# by sie nie aktualizowaly - Dependabot raz w miesiacu proponuje PR z nowymi SHA.
+# Paczek npm celowo tu nie ma: za duzo szumu; audyt robi "pnpm audit" recznie.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

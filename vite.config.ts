@@ -79,21 +79,6 @@ export default defineConfig(() => ({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            // Arkusz CSS z Google Fonts zmienia sie rzadko, ale nie jest wersjonowany.
-            urlPattern: ({ url }) => url.origin === "https://fonts.googleapis.com",
-            handler: "StaleWhileRevalidate",
-            options: { cacheName: "google-fonts-stylesheets" },
-          },
-          {
-            urlPattern: ({ url }) => url.origin === "https://fonts.gstatic.com",
-            handler: "CacheFirst",
-            options: {
-              cacheName: "google-fonts-webfonts",
-              cacheableResponse: { statuses: [0, 200] },
-              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
-            },
-          },
-          {
             // Dane JSON z public/data (np. cytaty zegara literackiego) - nie sa w
             // precache, a bez nich zegar offline pokazywal "Zegar stanal".
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/data/"),

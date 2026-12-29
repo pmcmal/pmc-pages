@@ -3,7 +3,17 @@ import App from "./App.tsx";
 import "./globals.css";
 // Po globals.css: motywy nadpisuja tokeny Luny przez kolejnosc w kaskadzie.
 import "./themes.css";
+// Ramki i typografia bloga per motyw (po themes.css, korzysta z jego tokenow).
+import "./blog-themes.css";
 import "./i18n";
+
+// Kroje wspolne self-hostowane (RODO + brak blokujacego arkusza Google Fonts).
+// Inter - tekst wiekszosci motywow; Courier Prime i VT323 uzywa tez sklep i
+// wyszukiwarka tekstow. Kroje motywow: src/lib/theme-fonts.ts.
+import "@fontsource-variable/inter/index.css";
+import "@fontsource/courier-prime/400.css";
+import "@fontsource/courier-prime/700.css";
+import "@fontsource/vt323/400.css";
 
 // Po nowym wdrozeniu karta otwarta na starej wersji prosi o chunk, ktorego juz
 // nie ma (Vercel oddaje wtedy index.html) i leniwa strona zostawala biala.

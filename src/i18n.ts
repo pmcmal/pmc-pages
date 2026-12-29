@@ -2,7 +2,7 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 
-const resources = {
+export const resources = {
   pl: {
     translation: {
       index: {
@@ -47,6 +47,15 @@ const resources = {
         narzedzia: { title: "Drobne narzedzia", description: "Kod QR, generator hasel, konwerter jednostek i licznik tekstu - wszystko lokalnie w przegladarce." },
         kwarantanna: { title: "Kwarantanna", description: "Gra survival w stylu retro: jako antywirus bronisz pulpitu przed falami wirusów. Ulepszenia, bossowie, 15 minut do wygranej." },
         zegarLiteracki: { title: "Zegar literacki", description: "Co minutę cytat z polskiej prozy (Wolne Lektury), w którym pada aktualna godzina. Tryb kiosku i pełny ekran." },
+      },
+      a11y: {
+        skipToContent: "Przejdź do treści",
+      },
+      error: {
+        title: "Coś poszło nie tak",
+        body: "Ta strona nie mogła się wyświetlić. Odśwież ją albo wróć na stronę główną.",
+        reload: "Odśwież",
+        home: "Strona główna",
       },
       footer: {
         createdBy: "Stworzył Paweł Malec ®",
@@ -122,6 +131,15 @@ const resources = {
         kwarantanna: { title: "Quarantine", description: "Retro survival game: as an antivirus you defend the desktop against waves of viruses. Upgrades, bosses, 15 minutes to win." },
         zegarLiteracki: { title: "Literary clock", description: "Every minute a quote from Polish prose (Wolne Lektury) that mentions the current time. Kiosk mode and fullscreen." },
       },
+      a11y: {
+        skipToContent: "Skip to content",
+      },
+      error: {
+        title: "Something went wrong",
+        body: "This page could not be displayed. Reload it or go back to the home page.",
+        reload: "Reload",
+        home: "Home page",
+      },
       footer: {
         createdBy: "Built by Paweł Malec ®",
         support: "If you'd like to support me",
@@ -167,5 +185,14 @@ i18n
       lookupLocalStorage: "pmc-lang",
     },
   });
+
+// <html lang> musi sledzic jezyk interfejsu, inaczej czytniki ekranu czytaja
+// angielski tekst polska wymowa (index.html ma na sztywno lang="pl").
+const syncHtmlLang = (lng?: string) => {
+  if (typeof document === "undefined") return; // testy w node
+  document.documentElement.lang = (lng ?? "pl").slice(0, 2);
+};
+i18n.on("languageChanged", syncHtmlLang);
+syncHtmlLang(i18n.resolvedLanguage ?? i18n.language);
 
 export default i18n;

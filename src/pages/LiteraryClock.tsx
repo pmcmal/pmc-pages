@@ -393,6 +393,7 @@ const LiteraryClock = () => {
       <section className="flex min-h-[100dvh] flex-col px-4 py-4 sm:px-8 sm:py-6">
         {/* gorny pasek */}
         <header className={"flex items-center justify-between gap-2 " + chromeClass}>
+          <h1 className="sr-only">Zegar literacki</h1>
           <Link
             to="/"
             aria-label="Wszystkie projekty"
@@ -430,7 +431,7 @@ const LiteraryClock = () => {
           </div>
         </header>
 
-        <main className="flex flex-1 items-center py-8 sm:py-12">{body}</main>
+        <div className="flex flex-1 items-center py-8 sm:py-12">{body}</div>
 
         {/* dolny pasek: zegar w rogu + podglad innej minuty */}
         <div className="flex flex-col-reverse gap-4 sm:flex-row sm:items-end sm:justify-between">

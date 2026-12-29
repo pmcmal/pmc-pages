@@ -51,7 +51,7 @@ const LyricsFinder = () => {
       <div className="w-full max-w-2xl bg-gradient-to-b from-gray-300 to-gray-400 rounded-lg shadow-2xl border-2 border-gray-500 overflow-hidden">
         {/* Title bar */}
         <div className="bg-gradient-to-r from-blue-950 via-blue-800 to-blue-950 px-3 py-1.5 flex items-center justify-between border-b-2 border-gray-500">
-          <span className="font-winamp text-green-300 text-xl tracking-[0.2em]">♫ LYRICS FINDER ♫</span>
+          <h1 className="font-winamp text-green-300 text-xl tracking-[0.2em] font-normal">♫ LYRICS FINDER ♫</h1>
           <div className="flex gap-1.5">
             <span className="w-3 h-3 bg-gray-400 border border-gray-700 inline-block" />
             <span className="w-3 h-3 bg-gray-400 border border-gray-700 inline-block" />
