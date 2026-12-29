@@ -385,7 +385,9 @@ export class TunnelGame {
 
   private loop = (now: number) => {
     if (!this.running) return;
-    const dt = Math.min(0.045, (now - this.lastTime) / 1000);
+    // Znacznik z rAF bywa o kilka ms starszy niz performance.now() z start() - bez Math.max
+    // dt wychodzilo ujemne, dystans < 0, strefa -1 i ZONES[-1].bg rzucalo wyjatek (sporadycznie).
+    const dt = Math.min(0.045, Math.max(0, now - this.lastTime) / 1000);
     this.lastTime = now;
     this.update(dt);
     this.renderer.render(this.scene, this.camera);
