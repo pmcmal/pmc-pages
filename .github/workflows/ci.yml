@@ -25,4 +25,16 @@ jobs:
       # wiec bledy typow przechodzily niezauwazone - trzeba wskazac projekty wprost.
       - run: pnpm exec tsc --noEmit -p tsconfig.app.json && pnpm exec tsc --noEmit -p tsconfig.node.json
       - run: pnpm lint
+      - run: pnpm test
       - run: pnpm build
+
+      # Testy dymne w przegladarce na zbudowanej stronie. Lapia biala strone po
+      # wyjatku w renderze - tak /tunel lezal 24 dni (2026-12-04..28) i nic tego nie zglosilo.
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
