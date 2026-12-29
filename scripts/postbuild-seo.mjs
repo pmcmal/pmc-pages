@@ -127,6 +127,10 @@ function readAppMeta() {
   // /laboratorium nie jest kafelkiem - tytul i podtytul z sekcji "lab" (PL).
   const lab = i18n.match(/lab: \{\s*title: "((?:[^"\\]|\\.)*)",\s*subtitle: "((?:[^"\\]|\\.)*)"/);
   if (lab) meta.set("/laboratorium", { title: unquote(lab[1]), description: unquote(lab[2]) });
+
+  // /prywatnosc - tytul i opis z sekcji "privacy" (PL).
+  const privacy = i18n.match(/privacy: \{\s*metaTitle: "((?:[^"\\]|\\.)*)",\s*metaDescription: "((?:[^"\\]|\\.)*)"/);
+  if (privacy) meta.set("/prywatnosc", { title: unquote(privacy[1]), description: unquote(privacy[2]) });
   return meta;
 }
 
@@ -200,6 +204,7 @@ function buildSitemap(posts, appPaths) {
     { loc: `${SITE}/`, lastmod: newest, priority: "1.0" },
     { loc: `${SITE}/blog`, lastmod: newest, priority: "0.8" },
     { loc: `${SITE}/laboratorium`, priority: "0.4" },
+    { loc: `${SITE}/prywatnosc`, priority: "0.2" },
     ...appPaths.map((p) => ({ loc: `${SITE}${p}`, priority: "0.7" })),
     ...posts.map((p) => ({ loc: postUrl(p.slug), lastmod: p.date, priority: "0.6" })),
   ];
@@ -401,5 +406,5 @@ writeFileSync(indexPath, buildHome(template));
 writeFileSync(join(DIST, "404.html"), addToHead(template, '<meta name="robots" content="noindex" />'));
 
 console.log(
-  `postbuild-seo: sitemap.xml (${3 + appPaths.length + posts.length} URL), rss.xml (${posts.length} wpisow), ${posts.length + 1} skorup HTML w dist/blog/, ${routes.length} skorup tras`,
+  `postbuild-seo: sitemap.xml (${4 + appPaths.length + posts.length} URL), rss.xml (${posts.length} wpisow), ${posts.length + 1} skorup HTML w dist/blog/, ${routes.length} skorup tras`,
 );
