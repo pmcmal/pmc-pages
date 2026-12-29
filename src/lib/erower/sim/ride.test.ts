@@ -32,6 +32,15 @@ describe("ride", () => {
     expect(st.speed).toBeGreaterThan(1);
     expect(st.time).toBeCloseTo(10, 0);
   });
+  it("skret w prawo: lateral rosnie, przechyl dodatni (konwencja renderu)", () => {
+    const ctx = ctxOf(T1, flat);
+    const st = run(ctx, inp(), 10);
+    stepRide(st, inp({ steer: 1 }), 0.1, ctx);
+    const lat0 = st.lateral;
+    stepRide(st, inp({ steer: 1 }), 0.1, ctx);
+    expect(st.lean).toBeGreaterThan(0);
+    expect(st.lateral).toBeGreaterThan(lat0);
+  });
   it("podjazd jest wolniejszy niz plaski odcinek", () => {
     const a = run(ctxOf(T1, flat), inp(), 30);
     const b = run(ctxOf(T1, hill), inp(), 30);

@@ -126,7 +126,7 @@ export interface RideState {
   lateral: number;
   /** Predkosc [m/s]. */
   speed: number;
-  /** Przechyl do renderu [rad] (z predkosci i skretu). */
+  /** Przechyl do renderu [rad] (z predkosci i skretu), + w prawo jak lateral. */
   lean: number;
   /** Pozostala energia [Wh]. */
   energyWh: number;

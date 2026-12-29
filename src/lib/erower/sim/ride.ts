@@ -178,7 +178,8 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
   if (it.idleTime >= 3) state.finished = true;
 
   // Przechyl do renderu (z predkosci i skretu).
-  state.lean = -steer * Math.min(0.4, state.speed / 20);
+  // Dodatni = w prawo (jak lateral); rower przechyla sie w strone skretu.
+  state.lean = steer * Math.min(0.4, state.speed / 20);
   return state;
 }
 
