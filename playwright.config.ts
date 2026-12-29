@@ -5,7 +5,11 @@ import { defineConfig, devices } from "@playwright/test";
 // Lokalnie: BROWSER_PATH wskazuje Chromium/Thorium (Playwright nie zawsze ma wlasny),
 // w CI uzywany jest Chromium z "playwright install".
 const executablePath = process.env.BROWSER_PATH || undefined;
-const PORT = 4173;
+// E2E_PORT pozwala uruchomic testy obok innego procesu zajmujacego 4173.
+// WebGL w headless Chromium: bez GPU idzie przez SwiftShader, a nowsze wersje wymagaja
+// jawnej zgody (flagi nizej). Potrzebne grze /e-rower; reszta stron WebGL-a nie uzywa.
+const GL_ARGS = ["--mute-audio", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
+const PORT = Number(process.env.E2E_PORT) || 4173;
 
 export default defineConfig({
   testDir: "e2e",
@@ -24,11 +28,11 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      use: { ...devices["Desktop Chrome"], launchOptions: { executablePath, args: ["--mute-audio"] } },
+      use: { ...devices["Desktop Chrome"], launchOptions: { executablePath, args: GL_ARGS } },
     },
     {
       name: "mobile",
-      use: { ...devices["Pixel 7"], launchOptions: { executablePath, args: ["--mute-audio"] } },
+      use: { ...devices["Pixel 7"], launchOptions: { executablePath, args: GL_ARGS } },
     },
   ],
   webServer: {
