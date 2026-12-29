@@ -40,4 +40,4 @@ adb shell cat /vendor/etc/audio_policy_configuration.xml | grep direct_pcm
 `audioserver` działa bez crashy.
 
 
-Zasadniczy wniosek: te tanie MediaTek DAP-y są często konfigurowane identycznie, co najwyżej podbijają wersję Androida. Skoro fix zadziałał na G88, prawdopodobnie zadziała na każdym podobnym urządzeniu z ES9018 i MT67xx — wystarczy podmienić jeden plik XML. Dodatkowo zająłem się też portowaniem TWRP recovery dla ułatwienia modyfikacji innym (chyba nikt tego jeszcze nie zrobił dla takich urządzeń) - niesamowite czasy mamy :) https://github.com/pmcmal/zaqe-p30
+Zasadniczy wniosek: te tanie MediaTek DAP-y są często konfigurowane identycznie, co najwyżej podbijają wersję Androida. Skoro fix zadziałał na G88, prawdopodobnie zadziała na każdym podobnym urządzeniu z ES9018 i MT67xx — wystarczy podmienić jeden plik XML. Dodatkowo zająłem się też portowaniem TWRP recovery dla ułatwienia modyfikacji innym (chyba nikt tego jeszcze nie zrobił dla takich urządzeń) - niesamowite czasy mamy :) [repozytorium zaqe-p30 na GitHubie](https://github.com/pmcmal/zaqe-p30)

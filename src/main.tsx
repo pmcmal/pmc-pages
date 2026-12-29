@@ -10,7 +10,8 @@ import "./i18n";
 // Kroje wspolne self-hostowane (RODO + brak blokujacego arkusza Google Fonts).
 // Inter - tekst wiekszosci motywow; Courier Prime i VT323 uzywa tez sklep i
 // wyszukiwarka tekstow. Kroje motywow: src/lib/theme-fonts.ts.
-import "@fontsource-variable/inter/index.css";
+// Inter: tylko latin + latin-ext i font zastepczy na czas ladowania (src/fonts.css).
+import "./fonts.css";
 import "@fontsource/courier-prime/400.css";
 import "@fontsource/courier-prime/700.css";
 import "@fontsource/vt323/400.css";
