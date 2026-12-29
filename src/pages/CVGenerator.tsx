@@ -3,11 +3,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { SiteHomeButton } from "@/components/SiteHomeButton";
 import { SiteControls } from "@/components/SiteControls";
 import { PageFooter } from "@/components/PageFooter";
-import { showSuccess } from "@/utils/toast";
+import { showError, showSuccess } from "@/utils/toast";
 import {
   Mail,
   Phone,
@@ -118,7 +118,7 @@ const templates: Record<TemplateKey, CVTemplate> = {
     itemTitle: "text-slate-900",
     itemPeriod: "text-slate-500",
     itemDesc: "text-slate-600",
-    placeholder: "text-gray-300",
+    placeholder: "text-gray-500",
     iconAccent: "text-blue-500",
     contactText: "text-slate-700",
     skillTag: "bg-white text-slate-700 border border-slate-200 shadow-sm",
@@ -168,7 +168,7 @@ const templates: Record<TemplateKey, CVTemplate> = {
     itemTitle: "text-slate-900",
     itemPeriod: "text-slate-500",
     itemDesc: "text-slate-600",
-    placeholder: "text-white/50",
+    placeholder: "text-white/80",
     iconAccent: "text-teal-200",
     contactText: "text-teal-50",
     skillTag: "bg-teal-50 text-teal-800 border border-teal-200",
@@ -193,7 +193,7 @@ const templates: Record<TemplateKey, CVTemplate> = {
     itemTitle: "text-stone-900",
     itemPeriod: "text-stone-500",
     itemDesc: "text-stone-600",
-    placeholder: "text-stone-300",
+    placeholder: "text-stone-500",
     iconAccent: "text-amber-700",
     contactText: "text-stone-600",
     skillTag: "text-stone-700 border-b border-stone-300",
@@ -218,7 +218,7 @@ const templates: Record<TemplateKey, CVTemplate> = {
     itemTitle: "text-neutral-900",
     itemPeriod: "text-neutral-400",
     itemDesc: "text-neutral-600",
-    placeholder: "text-neutral-300",
+    placeholder: "text-neutral-500",
     iconAccent: "text-neutral-400",
     contactText: "text-neutral-600",
     skillTag: "text-neutral-600",
@@ -299,6 +299,33 @@ const EducationBlock = ({ data, tpl, headingClass }: { data: CVData; tpl: CVTemp
     </section>
   );
 
+const PHOTO_MAX_SIDE = 600;
+
+const downscalePhoto = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const src = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(src);
+      const ratio = Math.min(1, PHOTO_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return reject(new Error("canvas"));
+      // Biale tlo, bo JPEG nie ma przezroczystosci (PNG z alfa bylby czarny).
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(src);
+      reject(new Error("image"));
+    };
+    img.src = src;
+  });
+
 const CVGenerator = () => {
   useProjectPageTitle("cvGenerator");
   const [data, setData] = useState<CVData>(emptyData);
@@ -317,8 +344,19 @@ const CVGenerator = () => {
     }
   }, []);
 
+  // Zapis moze sie nie udac (QuotaExceededError przy duzym zdjeciu, tryb prywatny).
+  // Pokazujemy toast tylko raz, zeby nie spamowac przy kazdym nacisnieciu klawisza.
+  const storageWarned = useRef(false);
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      storageWarned.current = false;
+    } catch {
+      if (!storageWarned.current) {
+        storageWarned.current = true;
+        showError("Nie udało się zapisać danych w przeglądarce (za mało miejsca). Pobierz CV, zanim zamkniesz kartę.");
+      }
+    }
   }, [data]);
 
   const update = <K extends keyof CVData>(key: K, value: CVData[K]) => {
@@ -353,9 +391,12 @@ const CVGenerator = () => {
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => update("photo", reader.result as string);
-    reader.readAsDataURL(file);
+    // Zdjecie z telefonu to kilka MB; w localStorage (limit ~5 MB) to zapas na
+    // jeden zapis, wiec zmniejszamy do ~600 px i JPEG przed zapisaniem.
+    downscalePhoto(file)
+      .then((url) => update("photo", url))
+      .catch(() => showError("Nie udało się wczytać zdjęcia."));
+    e.target.value = "";
   };
 
   const addExperience = () => {
@@ -464,9 +505,9 @@ const CVGenerator = () => {
           <div className="space-y-4 print:hidden">
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
+                <h2 className="font-semibold leading-none tracking-tight text-lg flex items-center gap-2">
                   <User className="w-5 h-5" /> Dane osobowe
-                </CardTitle>
+                </h2>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex items-center gap-4">
@@ -482,7 +523,7 @@ const CVGenerator = () => {
                     </div>
                   )}
                   <div>
-                    <Label htmlFor="photo" className="cursor-pointer text-sm text-blue-600 hover:underline">
+                    <Label htmlFor="photo" className="cursor-pointer text-sm text-primary hover:underline">
                       {data.photo ? "Zmień zdjęcie" : "Dodaj zdjęcie (opcjonalnie)"}
                     </Label>
                     <Input id="photo" type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
@@ -569,9 +610,9 @@ const CVGenerator = () => {
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <CardTitle className="text-lg flex items-center gap-2">
+                <h2 className="font-semibold leading-none tracking-tight text-lg flex items-center gap-2">
                   <Briefcase className="w-5 h-5" /> Doświadczenie zawodowe
-                </CardTitle>
+                </h2>
                 <Button size="sm" variant="outline" onClick={addExperience}>
                   <Plus className="w-4 h-4 mr-1" /> Dodaj
                 </Button>
@@ -587,7 +628,7 @@ const CVGenerator = () => {
                       className="absolute top-2 right-2 text-gray-400 hover:text-red-500"
                       aria-label="Usuń wpis"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" aria-hidden />
                     </button>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pr-6">
                       <Input
@@ -619,9 +660,9 @@ const CVGenerator = () => {
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <CardTitle className="text-lg flex items-center gap-2">
+                <h2 className="font-semibold leading-none tracking-tight text-lg flex items-center gap-2">
                   <GraduationCap className="w-5 h-5" /> Wykształcenie
-                </CardTitle>
+                </h2>
                 <Button size="sm" variant="outline" onClick={addEducation}>
                   <Plus className="w-4 h-4 mr-1" /> Dodaj
                 </Button>
@@ -637,7 +678,7 @@ const CVGenerator = () => {
                       className="absolute top-2 right-2 text-gray-400 hover:text-red-500"
                       aria-label="Usuń wpis"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-4 h-4" aria-hidden />
                     </button>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pr-6">
                       <Input
@@ -663,7 +704,7 @@ const CVGenerator = () => {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg">Umiejętności</CardTitle>
+                <h2 className="font-semibold leading-none tracking-tight text-lg">Umiejętności</h2>
               </CardHeader>
               <CardContent>
                 <div className="flex gap-2 mb-3">
@@ -678,8 +719,8 @@ const CVGenerator = () => {
                     }}
                     placeholder="np. React (Enter, żeby dodać)"
                   />
-                  <Button variant="outline" onClick={addSkill}>
-                    <Plus className="w-4 h-4" />
+                  <Button variant="outline" onClick={addSkill} aria-label="Dodaj umiejętność">
+                    <Plus className="w-4 h-4" aria-hidden />
                   </Button>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -690,7 +731,7 @@ const CVGenerator = () => {
                     >
                       {skill}
                       <button onClick={() => removeSkill(skill)} aria-label={`Usuń ${skill}`}>
-                        <Trash2 className="w-3 h-3" />
+                        <Trash2 className="w-3 h-3" aria-hidden />
                       </button>
                     </span>
                   ))}
@@ -783,10 +824,10 @@ const CVGenerator = () => {
                       </div>
                     )}
                   </aside>
-                  <main className="p-8 print:p-10">
-                    <h1 className={`text-3xl font-bold ${tpl.name}`}>
+                  <div className="p-8 print:p-10">
+                    <h2 className={`text-3xl font-bold ${tpl.name}`}>
                       {data.fullName || <span className={`italic ${tpl.placeholder}`}>Imię i nazwisko</span>}
-                    </h1>
+                    </h2>
                     <p className={`text-lg font-medium mt-1 ${tpl.jobTitle}`}>
                       {data.jobTitle || <span className={`italic ${tpl.placeholder}`}>Stanowisko</span>}
                     </p>
@@ -801,7 +842,7 @@ const CVGenerator = () => {
                       tpl={tpl}
                       headingClass={`text-sm uppercase tracking-widest font-semibold border-b pb-1 mb-3 ${tpl.sectionHeading} ${tpl.rule}`}
                     />
-                  </main>
+                  </div>
                 </div>
               )}
 
@@ -810,9 +851,9 @@ const CVGenerator = () => {
                   <header className={`${tpl.banner} px-10 py-8 flex items-center gap-6`}>
                     <Photo data={data} tpl={tpl} size="w-24 h-24 shrink-0" />
                     <div className="min-w-0">
-                      <h1 className={`text-4xl font-bold tracking-tight ${tpl.name}`}>
+                      <h2 className={`text-4xl font-bold tracking-tight ${tpl.name}`}>
                         {data.fullName || <span className={`italic ${tpl.placeholder}`}>Imię i nazwisko</span>}
-                      </h1>
+                      </h2>
                       <p className={`text-lg mt-1 ${tpl.jobTitle}`}>
                         {data.jobTitle || <span className={`italic ${tpl.placeholder}`}>Stanowisko</span>}
                       </p>
@@ -826,7 +867,7 @@ const CVGenerator = () => {
                       </div>
                     </div>
                   </header>
-                  <main className="px-10 py-8">
+                  <div className="px-10 py-8">
                     {data.summary && <p className={`text-sm leading-relaxed ${tpl.summary}`}>{data.summary}</p>}
                     <ExperienceBlock
                       data={data}
@@ -852,7 +893,7 @@ const CVGenerator = () => {
                         </div>
                       </section>
                     )}
-                  </main>
+                  </div>
                 </div>
               )}
 
@@ -864,9 +905,9 @@ const CVGenerator = () => {
                         <Photo data={data} tpl={tpl} size="w-24 h-24" />
                       </div>
                     )}
-                    <h1 className={`text-4xl tracking-[0.18em] uppercase ${tpl.name}`}>
+                    <h2 className={`text-4xl tracking-[0.18em] uppercase ${tpl.name}`}>
                       {data.fullName || <span className={`italic ${tpl.placeholder}`}>Imię i nazwisko</span>}
-                    </h1>
+                    </h2>
                     <div className={`border-t mt-5 mb-4 ${tpl.rule}`} />
                     <p className={`text-base italic ${tpl.jobTitle}`}>
                       {data.jobTitle || <span className={tpl.placeholder}>Stanowisko</span>}
@@ -880,7 +921,7 @@ const CVGenerator = () => {
                       ))}
                     </div>
                   </header>
-                  <main className="mt-8">
+                  <div className="mt-8">
                     {data.summary && (
                       <p className={`text-sm leading-relaxed text-center italic ${tpl.summary}`}>{data.summary}</p>
                     )}
@@ -902,16 +943,16 @@ const CVGenerator = () => {
                         <p className={`text-center text-sm ${tpl.itemDesc}`}>{data.skills.join("  ·  ")}</p>
                       </section>
                     )}
-                  </main>
+                  </div>
                 </div>
               )}
 
               {tpl.layout === "minimal" && (
                 <div className="min-h-full px-14 py-14">
                   <header>
-                    <h1 className={`text-3xl font-light tracking-tight ${tpl.name}`}>
+                    <h2 className={`text-3xl font-light tracking-tight ${tpl.name}`}>
                       {data.fullName || <span className={`italic ${tpl.placeholder}`}>Imię i nazwisko</span>}
-                    </h1>
+                    </h2>
                     <p className={`text-[11px] uppercase tracking-[0.3em] mt-2 ${tpl.jobTitle}`}>
                       {data.jobTitle || <span className={tpl.placeholder}>Stanowisko</span>}
                     </p>
@@ -920,7 +961,7 @@ const CVGenerator = () => {
                     </p>
                     <div className={`border-t mt-6 ${tpl.rule}`} />
                   </header>
-                  <main>
+                  <div>
                     {data.summary && <p className={`mt-6 text-sm leading-7 ${tpl.summary}`}>{data.summary}</p>}
                     <ExperienceBlock
                       data={data}
@@ -940,7 +981,7 @@ const CVGenerator = () => {
                         <p className={`text-sm ${tpl.skillTag}`}>{data.skills.join(", ")}</p>
                       </section>
                     )}
-                  </main>
+                  </div>
                 </div>
               )}
                 </div>
