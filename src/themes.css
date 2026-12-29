@@ -41,8 +41,8 @@
   --radius: 12px;
   --card-alpha: 1;
   --popover-alpha: 1;
-  --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-display: 'Orbitron', 'Space Grotesk', 'Trebuchet MS', system-ui, sans-serif;
+  --font-body: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Orbitron Variable', 'Orbitron', 'Space Grotesk Variable', 'Space Grotesk', 'Trebuchet MS', system-ui, sans-serif;
   --heading-tracking: 0.04em;
   --btn-shadow: none;
   --btn-shadow-active: inset 0 1px 3px rgba(0, 40, 120, 0.2);
@@ -98,8 +98,8 @@
   --radius: 8px;
   --card-alpha: 0.62;
   --popover-alpha: 0.82;
-  --font-body: 'Segoe UI', 'Segoe UI Variable Text', 'Inter', 'Helvetica Neue', system-ui, sans-serif;
-  --font-display: 'Segoe UI', 'Segoe UI Variable Display', 'Inter', 'Helvetica Neue', system-ui, sans-serif;
+  --font-body: 'Segoe UI', 'Segoe UI Variable Text', 'Inter Variable', 'Inter', 'Helvetica Neue', system-ui, sans-serif;
+  --font-display: 'Segoe UI', 'Segoe UI Variable Display', 'Inter Variable', 'Inter', 'Helvetica Neue', system-ui, sans-serif;
   --heading-tracking: -0.01em;
   --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 0 0 1px rgba(255, 255, 255, 0.25), 0 1px 3px rgba(0, 40, 90, 0.25);
   --btn-shadow-active: inset 0 2px 5px rgba(0, 40, 90, 0.3);
@@ -157,8 +157,8 @@
   --radius: 6px;
   --card-alpha: 0.8;
   --popover-alpha: 0.92;
-  --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-display: 'Audiowide', 'Orbitron', 'Trebuchet MS', 'Arial Black', system-ui, sans-serif;
+  --font-body: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Audiowide', 'Orbitron Variable', 'Orbitron', 'Trebuchet MS', 'Arial Black', system-ui, sans-serif;
   --heading-tracking: 0.03em;
   --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 4px 14px -4px hsl(322 80% 45% / 0.45);
   --btn-shadow-active: inset 0 2px 6px hsl(322 80% 30% / 0.4);
@@ -217,8 +217,8 @@
   --radius: 0px;
   --card-alpha: 1;
   --popover-alpha: 1;
-  --font-body: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', 'Liberation Mono', 'Courier New', ui-monospace, monospace;
-  --font-display: 'VT323', 'JetBrains Mono', 'Consolas', 'Courier New', ui-monospace, monospace;
+  --font-body: 'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Mono', 'Consolas', 'Liberation Mono', 'Courier New', ui-monospace, monospace;
+  --font-display: 'VT323', 'JetBrains Mono Variable', 'JetBrains Mono', 'Consolas', 'Courier New', ui-monospace, monospace;
   --heading-tracking: 0.02em;
   --btn-shadow: none;
   --btn-shadow-active: inset 0 0 0 1px currentColor;
@@ -322,7 +322,7 @@
   --card-alpha: 1;
   --popover-alpha: 1;
   --font-body: 'Iowan Old Style', 'Charter', 'Georgia', 'Cambria', 'Noto Serif', 'Times New Roman', serif;
-  --font-display: 'Fraunces', 'Playfair Display', 'Iowan Old Style', 'Palatino Linotype', 'Georgia', serif;
+  --font-display: 'Fraunces Variable', 'Fraunces', 'Playfair Display', 'Iowan Old Style', 'Palatino Linotype', 'Georgia', serif;
   --heading-tracking: -0.015em;
   --btn-shadow: 0 1px 0 rgba(60, 40, 20, 0.14);
   --btn-shadow-active: inset 0 1px 2px rgba(60, 40, 20, 0.2);
@@ -381,8 +381,8 @@
   --radius: 14px;
   --card-alpha: 0.64;
   --popover-alpha: 0.85;
-  --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-display: 'Space Grotesk', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-body: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Space Grotesk', 'Inter Variable', 'Inter', 'Segoe UI', system-ui, sans-serif;
   --heading-tracking: -0.025em;
   --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 20px -8px hsl(262 75% 45% / 0.45);
   --btn-shadow-active: inset 0 2px 6px rgba(20, 0, 60, 0.25);
@@ -441,8 +441,8 @@
   --radius: 0px;
   --card-alpha: 0.88;
   --popover-alpha: 0.96;
-  --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-display: 'JetBrains Mono', 'Consolas', 'Liberation Mono', 'Courier New', ui-monospace, monospace;
+  --font-body: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'JetBrains Mono Variable', 'JetBrains Mono', 'Consolas', 'Liberation Mono', 'Courier New', ui-monospace, monospace;
   --heading-tracking: 0.06em;
   --btn-shadow: 2px 2px 0 hsl(212 50% 70% / 0.6);
   --btn-shadow-active: 0 0 0 hsl(212 50% 70% / 0.6);
@@ -1027,7 +1027,7 @@
 .bp-art-1 { right: 3vw; bottom: 4vh; width: min(34vw, 420px); }
 .bp-art-2 { left: 2vw; top: 14vh; width: min(18vw, 220px); }
 .bp-art text {
-  font-family: 'JetBrains Mono', 'Consolas', monospace;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', 'Consolas', monospace;
   fill: currentColor;
   stroke: none;
 }

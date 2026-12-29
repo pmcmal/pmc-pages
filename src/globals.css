@@ -45,8 +45,8 @@
        (uzywane w tailwind.config.ts w kolorze card/popover). */
     --card-alpha: 1;
     --popover-alpha: 1;
-    --font-body: 'Tahoma', 'Segoe UI', 'Inter', system-ui, sans-serif;
-    --font-display: 'Arvo', 'Franklin Gothic Medium', 'Tahoma', 'Space Grotesk', system-ui, sans-serif;
+    --font-body: 'Tahoma', 'Segoe UI', 'Inter Variable', 'Inter', system-ui, sans-serif;
+    --font-display: 'Arvo', 'Franklin Gothic Medium', 'Tahoma', 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
     --heading-tracking: -0.01em;
     /* Wypukly przycisk XP jako token, zeby inne motywy mogly go wylaczyc
        jedna zmienna zamiast walczyc ze specyficznoscia selektorow. */
