@@ -28,6 +28,10 @@ export const PageFooter = () => {
         {/* Piaskownica = publiczna lista eksperymentow (beta) pod /laboratorium. */}
         <Link to="/laboratorium" className="text-primary underline underline-offset-2 hover:no-underline">
           {t("footer.sandbox")}
+        </Link>{" "}
+        ·{" "}
+        <Link to="/prywatnosc" className="text-primary underline underline-offset-2 hover:no-underline">
+          {t("footer.privacy")}
         </Link>
       </div>
       <div>

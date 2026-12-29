@@ -10,7 +10,8 @@ import "./i18n";
 // Kroje wspolne self-hostowane (RODO + brak blokujacego arkusza Google Fonts).
 // Inter - tekst wiekszosci motywow; Courier Prime i VT323 uzywa tez sklep i
 // wyszukiwarka tekstow. Kroje motywow: src/lib/theme-fonts.ts.
-import "@fontsource-variable/inter/index.css";
+// Inter: tylko latin + latin-ext i font zastepczy na czas ladowania (src/fonts.css).
+import "./fonts.css";
 import "@fontsource/courier-prime/400.css";
 import "@fontsource/courier-prime/700.css";
 import "@fontsource/vt323/400.css";
@@ -35,8 +36,9 @@ window.addEventListener("vite:preloadError", (event) => {
 createRoot(document.getElementById("root")!).render(<App />);
 
 // Service worker (vite-plugin-pwa) tylko w buildzie produkcyjnym - w dev
-// cache'owanie modulow tylko by przeszkadzalo. autoUpdate: nowa wersja strony
-// aktywuje sie sama przy kolejnym wejsciu/odswiezeniu.
+// cache'owanie modulow tylko by przeszkadzalo. registerType "prompt": nowa wersja
+// czeka, a toast (src/lib/register-sw.ts) pyta, czy odswiezyc - bez cichego
+// przeladowania w trakcie pracy. Modul jest leniwy, wiec nie wchodzi do glownego bundla.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  void import("virtual:pwa-register").then(({ registerSW }) => registerSW({ immediate: true }));
+  void import("./lib/register-sw").then(({ setupServiceWorker }) => setupServiceWorker());
 }
