@@ -309,14 +309,15 @@ function buildRouteShell(template, path, meta, noindex) {
 }
 
 // Strona glowna: canonical + dane strukturalne (WebSite + Person), zeby Google
-// laczyl strone z profilem na GitHubie przy wyszukiwaniu po nazwie/nicku.
+// laczyl strone z profilami (GitHub, LinkedIn - oba linkowane w stopce) przy
+// wyszukiwaniu po nazwie/nicku.
 // Tylko do dist/index.html - ten plik jest tez szablonem skorup, wiec nie w zrodle.
 function buildHome(template) {
   const ld = {
     "@context": "https://schema.org",
     "@graph": [
       { "@type": "WebSite", "@id": `${SITE}/#website`, url: `${SITE}/`, name: SITE_NAME, inLanguage: "pl", publisher: { "@id": `${SITE}/#person` } },
-      { "@type": "Person", "@id": `${SITE}/#person`, name: "Paweł Malec", alternateName: "PMCmalec", url: `${SITE}/`, sameAs: ["https://github.com/pmcmal"] },
+      { "@type": "Person", "@id": `${SITE}/#person`, name: "Paweł Malec", alternateName: "PMCmalec", url: `${SITE}/`, sameAs: ["https://github.com/pmcmal", "https://pl.linkedin.com/in/pmcmalec"] },
     ],
   };
   // "<" w JSON-LD escapujemy, zeby zadna wartosc nie zamknela <script>.
