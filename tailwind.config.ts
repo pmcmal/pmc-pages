@@ -26,8 +26,8 @@ export default {
       // motywem. Zmienne sa zawsze zdefiniowane w :root (globals.css), wiec
       // dalsze pozycje to tylko asekuracja.
       fontFamily: {
-        sans: ['var(--font-body)', 'Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
-        display: ['var(--font-display)', '"Space Grotesk"', 'Inter', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-body)', 'Inter Variable', 'Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        display: ['var(--font-display)', '"Space Grotesk Variable"', '"Space Grotesk"', 'Inter Variable', 'Inter', 'system-ui', 'sans-serif'],
         courier: ['"Courier Prime"', 'monospace'],
         winamp: ['"VT323"', 'monospace'],
       },
