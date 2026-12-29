@@ -32,7 +32,7 @@ test.describe("strona glowna", () => {
     const games = page.getByRole("button", { name: "Gry", exact: true });
     await games.click();
     await expect(games).toHaveAttribute("aria-pressed", "true");
-    await expect(tiles(page)).toHaveCount(2); // Tunel + Kwarantanna
+    await expect(tiles(page)).toHaveCount(3); // Tunel + Kwarantanna + E-rower
     await expect(tiles(page).filter({ hasText: "Tunel" })).toHaveCount(1);
 
     await page.getByRole("button", { name: "Wszystko", exact: true }).click();

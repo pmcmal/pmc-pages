@@ -11,6 +11,11 @@ import path from "path";
 const PRECACHE_IGNORE = [
   "**/Admin-*.js",
   "**/TunnelGame-*.js",
+  // Gra e-rower: widok 3D (three.js) i cala logika gry pobieraja sie dopiero po wejsciu na /e-rower.
+  "**/ERower-*.js",
+  "**/RideView-*.js",
+  // three.js: wspolny chunk Tunelu i e-rowera (po dodaniu drugiej gry Rollup wydzielil go z TunnelGame).
+  "**/three.module-*.js",
   "**/client-*.js",
   "**/markdown-*.js",
   "**/PowershellScriptGenerator-*.js",

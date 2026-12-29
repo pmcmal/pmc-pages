@@ -49,6 +49,7 @@ const routes: Route[] = [
   { path: "/galeria", allowErrors: [/Gallery fetch error/] },
   { path: "/kwarantanna", h1: true },
   { path: "/zegar-literacki", h1: true },
+  { path: "/e-rower", h1: true },
   {
     path: "/takiej/strony/nie-ma",
     title: /^404 — PMCmalec$/,
