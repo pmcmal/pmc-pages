@@ -167,6 +167,7 @@ export function createBikeModel(build: BikeBuild): BikeModel {
   shadow.scale.set(0.36, 1, Math.abs(spec.front - spec.rear) / 2 + 0.45);
   shadow.renderOrder = 1;
   shadow.frustumCulled = false;
+  shadow.name = "blob";
   group.add(shadow);
   drawCalls++;
 

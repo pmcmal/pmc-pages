@@ -39,6 +39,11 @@ interface Chunk {
   disposables: Array<{ dispose(): void }>;
   /** Lopaty wiatraka z tego kawalka (obracane w animate). */
   blades: THREE.Object3D[];
+  /** Siatka rekwizytow (rzuca cienie, gdy jest blisko gracza). */
+  props: THREE.Mesh | null;
+  /** Zakres s kawalka (do wyboru kawalkow rzucajacych cien). */
+  s0: number;
+  s1: number;
   /** Wierzcholki kominow (dym). */
   chimneys: Array<[number, number, number]>;
 }
@@ -64,6 +69,9 @@ export class World {
   private readonly signMaterials = new Map<string, THREE.MeshBasicMaterial>();
   private readonly atlasMat: THREE.MeshLambertMaterial;
   private readonly smokeMat: THREE.MeshLambertMaterial;
+  /** Material cieni: te same kafelki/alfa i kolysanie co atlas, inaczej cien trawy bylby pelnym kwadratem. */
+  private readonly depthMat: THREE.MeshDepthMaterial;
+  private shadows = false;
   private readonly wireMat = new THREE.LineBasicMaterial({ color: 0x20232a });
 
   // ruch: ptaki, dym z kominow, samochody z naprzeciwka
@@ -83,6 +91,9 @@ export class World {
     this.names = opts.placeNames;
     this.quality = opts.quality;
     this.atlasMat = this.makeAtlasMaterial();
+    this.depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: this.atlas, alphaTest: 0.5 });
+    this.depthMat.onBeforeCompile = (shader, renderer) => this.atlasMat.onBeforeCompile(shader, renderer);
+    this.depthMat.customProgramCacheKey = () => "smooth-atlas-depth";
     this.smokeMat = new THREE.MeshLambertMaterial({ color: 0xf4f1ec, transparent: true, opacity: 0.6, depthWrite: false });
     this.mrand = rng((opts.track.seed * 31 + 5) >>> 0);
 
@@ -157,6 +168,27 @@ export class World {
     };
     m.customProgramCacheKey = () => "smooth-atlas";
     return m;
+  }
+
+  /** Wlacza cienie: rekwizyty odbieraja je zawsze, a rzucaja tylko kawalki blisko gracza (shadowFocus). */
+  setShadows(on: boolean) {
+    this.shadows = on;
+    for (const c of this.chunks.values()) this.applyShadowFlags(c, this.lastShadowS);
+  }
+
+  private lastShadowS = 0;
+
+  /** Cien rzucaja tylko kawalki w oknie mapy cieni (okolo gracza), zeby nie rysowac calego swiata dwa razy. */
+  shadowFocus(s: number) {
+    this.lastShadowS = s;
+    if (!this.shadows) return;
+    for (const c of this.chunks.values()) this.applyShadowFlags(c, s);
+  }
+
+  private applyShadowFlags(c: Chunk, s: number) {
+    if (!c.props) return;
+    c.props.receiveShadow = this.shadows;
+    c.props.castShadow = this.shadows && c.s1 > s - 40 && c.s0 < s + 70;
   }
 
   setQuality(q: QualityLevel) {
@@ -280,7 +312,7 @@ export class World {
     this.atlas.dispose();
     for (const t of this.signTextures.values()) t.dispose();
     for (const m of this.signMaterials.values()) m.dispose();
-    for (const m of [this.atlasMat, this.smokeMat, this.wireMat]) m.dispose();
+    for (const m of [this.atlasMat, this.depthMat, this.smokeMat, this.wireMat]) m.dispose();
     for (const g of [this.birdGeo, this.smokeGeo, ...this.carGeos]) g.dispose();
     this.birds.dispose();
     this.smoke.dispose();
@@ -306,11 +338,12 @@ export class World {
 
   private addChunk(index: number) {
     if (index * CHUNK > this.track.length) return;
-    const chunk: Chunk = { index, group: new THREE.Group(), disposables: [], blades: [], chimneys: [] };
+    const chunk: Chunk = { index, group: new THREE.Group(), disposables: [], blades: [], props: null, s0: index * CHUNK, s1: (index + 1) * CHUNK, chimneys: [] };
     const s0 = index * CHUNK;
     const s1 = Math.min(s0 + CHUNK, this.track.length);
 
     const terrain = this.buildTerrain(s0, s1);
+    terrain.receiveShadow = this.shadows;
     chunk.group.add(terrain);
     chunk.disposables.push(terrain.geometry);
     this.buildWater(chunk, s0, s1);
@@ -328,7 +361,11 @@ export class World {
     b.noBottom = true;
     const geo = b.build();
     if (geo) {
-      chunk.group.add(new THREE.Mesh(geo, this.atlasMat));
+      const props = new THREE.Mesh(geo, this.atlasMat);
+      props.customDepthMaterial = this.depthMat;
+      chunk.props = props;
+      this.applyShadowFlags(chunk, this.lastShadowS);
+      chunk.group.add(props);
       chunk.disposables.push(geo);
     }
     chunk.chimneys = ctx.chimneys;
