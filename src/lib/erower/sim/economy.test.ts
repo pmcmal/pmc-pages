@@ -3,9 +3,9 @@ import type { SaveState } from "../types";
 import { makePart } from "./catalog";
 import {
   applyWear, bikeSellPrice, buyPart, mountPart, needsSideGig, offerPrice, partSellPrice, partValue,
-  refreshMarket, sellBike, sellPart, sideGig, unlockedTier, unmountPart,
+  ensureMarketCoverage, refreshMarket, SLOTS, sellBike, sellPart, sideGig, unlockedTier, unmountPart,
 } from "./economy";
-import { newGame } from "./save";
+import { newGame, validateSave } from "./save";
 
 describe("wartosc czesci", () => {
   it("basePrice * (0.3 + 0.6 * stan)", () => {
@@ -135,5 +135,44 @@ describe("fucha u sasiada", () => {
     let g = refreshMarket({ ...sellBike(newGame()).save, money: 0 });
     for (let i = 0; i < 30 && needsSideGig(g); i++) g = sideGig(g);
     expect(needsSideGig(g)).toBe(false);
+  });
+});
+
+describe("gra sie nie blokuje (brak czesci na targu)", () => {
+  // Targ bez zadnych opon: tak wygladal po jezdzie kompletnym rowerem.
+  const noTiresMarket = (s: SaveState): SaveState => ({
+    ...s, market: [makePart("hub250", 900, 0.8), makePart("goral", 901, 0.8), makePart("pack36", 902, 0.8)], nextId: 903,
+  });
+  const covers = (s: SaveState) =>
+    SLOTS.every((slot) => s.build[slot] || s.inventory.some((p) => p.slot === slot) || s.market.some((p) => p.slot === slot));
+
+  it("po sprzedazy roweru targ ma czesc do kazdego pustego gniazda", () => {
+    const sold = sellBike(noTiresMarket(newGame())).save;
+    expect(covers(sold)).toBe(true);
+    expect(sold.market.some((p) => p.catalogId === "lyse")).toBe(true);
+  });
+  it("po sprzedazy ostatnich opon z magazynu wracaja na targ", () => {
+    const g = noTiresMarket(newGame());
+    const tires = g.build.tires!;
+    const s = sellPart({ ...g, build: { ...g.build, tires: null }, inventory: [tires] }, tires.id);
+    expect(s.market.some((p) => p.slot === "tires")).toBe(true);
+  });
+  it("wczytanie zapisu, ktory utknal przed poprawka, dopisuje brakujace oferty", () => {
+    const stuck = { ...noTiresMarket(newGame()), build: { frame: null, motor: null, battery: null, controller: null, tires: null } };
+    const fixed = validateSave(JSON.parse(JSON.stringify(stuck)))!;
+    expect(covers(fixed)).toBe(true);
+    // 300 zl startu wystarcza na komplet najtanszych czesci (stan 0.7), wiec nie trzeba dorabiac
+    expect(needsSideGig({ ...fixed, money: 300 })).toBe(false);
+  });
+  it("nie dubluje ofert i nie zmienia targu, gdy niczego nie brakuje", () => {
+    const g = newGame();
+    expect(ensureMarketCoverage(g)).toBe(g);
+    const once = ensureMarketCoverage(sellBike(g).save);
+    expect(ensureMarketCoverage(once)).toBe(once);
+  });
+  it("id nowych ofert sa unikalne", () => {
+    const sold = sellBike(noTiresMarket(newGame())).save;
+    const ids = sold.market.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

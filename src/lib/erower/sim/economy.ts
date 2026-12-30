@@ -41,14 +41,36 @@ export function sellBike(save: SaveState): { save: SaveState; price: number } {
   if (mountedParts(save.build).length === 0) return { save, price: 0 };
   return {
     price,
-    save: { ...save, money: save.money + price, build: emptyBuild(), bikesSold: save.bikesSold + 1, bikeBestDistance: 0 },
+    save: ensureMarketCoverage({
+      ...save, money: save.money + price, build: emptyBuild(), bikesSold: save.bikesSold + 1, bikeBestDistance: 0,
+    }),
   };
 }
 
 export function sellPart(save: SaveState, partId: string): SaveState {
   const p = save.inventory.find((x) => x.id === partId);
   if (!p) return save;
-  return { ...save, money: save.money + partSellPrice(p), inventory: save.inventory.filter((x) => x.id !== partId) };
+  return ensureMarketCoverage({
+    ...save, money: save.money + partSellPrice(p), inventory: save.inventory.filter((x) => x.id !== partId),
+  });
+}
+
+/**
+ * Gwarancja, ze gra sie nie zablokuje: dla kazdego gniazda, w ktorym gracz nie ma czesci
+ * (ani na rowerze, ani w magazynie), targ musi miec najtansza czesc z katalogu.
+ * Bez tego sprzedaz roweru po jezdzie (targ odswiezony, gdy rower byl kompletny)
+ * mogla zostawic gracza bez opon na zawsze. Dopisuje oferty, nie losuje targu od nowa.
+ */
+export function ensureMarketCoverage(save: SaveState): SaveState {
+  let nextId = save.nextId;
+  const added: Part[] = [];
+  for (const slot of SLOTS) {
+    if (save.build[slot] || save.inventory.some((p) => p.slot === slot)) continue;
+    const cheapest = entriesFor(slot, 0).reduce((a, b) => (b.part.basePrice < a.part.basePrice ? b : a));
+    if (save.market.some((p) => p.catalogId === cheapest.part.catalogId)) continue;
+    added.push(makePart(cheapest.part.catalogId, nextId++, cheapest.defaultCondition));
+  }
+  return added.length ? { ...save, market: [...save.market, ...added], nextId } : save;
 }
 
 export function buyPart(save: SaveState, partId: string): SaveState {
@@ -141,5 +163,5 @@ export function needsSideGig(save: SaveState): boolean {
 }
 
 export function sideGig(save: SaveState): SaveState {
-  return needsSideGig(save) ? { ...save, money: save.money + SIDE_GIG_PAY } : save;
+  return needsSideGig(save) ? ensureMarketCoverage({ ...save, money: save.money + SIDE_GIG_PAY }) : save;
 }

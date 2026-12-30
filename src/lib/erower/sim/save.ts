@@ -3,7 +3,7 @@
 // albo reczne edytowany zapis nie wprowadzi do gry nieistniejacych czesci.
 import type { BikeBuild, Part, PartSlot, SaveState } from "../types";
 import { getEntry, startingParts } from "./catalog";
-import { emptyBuild, refreshMarket, SLOTS } from "./economy";
+import { emptyBuild, ensureMarketCoverage, refreshMarket, SLOTS } from "./economy";
 
 export const SAVE_KEY = "pmc-erower-save";
 export const SAVE_VERSION = 1;
@@ -53,7 +53,8 @@ export function validateSave(raw: unknown): SaveState | null {
   // Unikalne id: licznik musi byc wiekszy od wszystkich uzytych numerow.
   const all = [...Object.values(build).filter((p): p is Part => !!p), ...inventory, ...market];
   const maxUsed = all.reduce((a, p) => Math.max(a, Number(p.id.replace(/\D/g, "")) || 0), 0);
-  return {
+  // ensureMarketCoverage naprawia tez zapisy, ktore utknely przed poprawka (brak opon na targu).
+  return ensureMarketCoverage({
     version: 1,
     money: num(raw.money, 0),
     build: build as BikeBuild,
@@ -65,7 +66,7 @@ export function validateSave(raw: unknown): SaveState | null {
     bikesSold: Math.floor(num(raw.bikesSold, 0)),
     nextId: Math.max(Math.floor(num(raw.nextId, 1, 1)), maxUsed + 1),
     bikeBestDistance: num(raw.bikeBestDistance, 0),
-  };
+  });
 }
 
 export function loadSave(): SaveState {
