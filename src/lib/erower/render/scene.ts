@@ -5,10 +5,11 @@ import * as THREE from "three";
 import { HEIGHT_EXAGGERATION } from "../scale";
 import type { Track } from "../track";
 import type { BikeBuild, RideInput, RideState } from "../types";
-import { MeshBuilder } from "./builder";
 import { groundHeight, worldPos } from "./placement";
+import { Ps1Post } from "./post";
 import { createPs1Uniforms } from "./ps1";
-import { AUTO_WINDOW, QUALITY, chooseQuality, internalSize, type QualityLevel } from "./quality";
+import { createSky, type Sky } from "./sky";
+import { AUTO_WINDOW, QUALITY, chooseQuality, pixelFit, type QualityLevel } from "./quality";
 import { createBikeModel, type BikeModel } from "./rider";
 import { World } from "./world";
 
@@ -18,8 +19,9 @@ import { World } from "./world";
  */
 export const LEAN_SIGN = 1;
 
-const FOG_COLOR = 0xe6d2a6;
-const SUN_DIR = new THREE.Vector3(-0.55, 0.5, 0.67).normalize();
+// Zlota godzina: slonce nisko, wiec mgla ma barwe cieplego horyzontu nieba (sky.ts).
+const FOG_COLOR = 0xeed6ae;
+const SUN_DIR = new THREE.Vector3(-0.55, 0.36, 0.75).normalize();
 const ROUGHNESS: Record<string, number> = { asphalt: 0.25, gravel: 0.8, dirt: 1, grass: 1.4 };
 
 export interface SceneOptions {
@@ -40,8 +42,8 @@ export class RideScene {
   private readonly uniforms = createPs1Uniforms();
   private readonly world: World;
   private readonly bike: BikeModel;
-  private readonly sky = new THREE.Group();
-  private readonly skyDisposables: Array<{ dispose(): void }> = [];
+  private readonly sky: Sky;
+  private readonly post: Ps1Post;
   private readonly track: Track;
   private readonly reducedMotion: boolean;
   private readonly onQualityChange?: (level: QualityLevel) => void;
@@ -78,17 +80,20 @@ export class RideScene {
     this.world = new World({ track: opts.track, placeNames: opts.placeNames, uniforms: this.uniforms, quality: this.level });
     this.scene.add(this.world.group);
 
-    this.scene.add(new THREE.HemisphereLight(0xdfe8ff, 0xb5ab85, 1.25));
-    const sun = new THREE.DirectionalLight(0xfff0c8, 1.9);
+    // Hemisphere: niebieskawa gora, brazowo-zielona ziemia (zamiast plaskiego ambientu).
+    // Lambert liczony per wierzcholek (Gouraud) daje autentyczny kontrast stron PS1.
+    this.scene.add(new THREE.HemisphereLight(0xa9c8ff, 0x8a7c4a, 1.45));
+    const sun = new THREE.DirectionalLight(0xffd496, 2.4);
     sun.position.copy(SUN_DIR).multiplyScalar(100);
     this.scene.add(sun);
-    // swiatlo wypelniajace z przeciwnej strony: sciany domow w cieniu nie sa szare
-    const fill = new THREE.DirectionalLight(0xffd9a8, 0.8);
-    fill.position.set(SUN_DIR.x * -1, 0.3, SUN_DIR.z * -1).multiplyScalar(100);
+    // slabe, chlodne swiatlo odbite od nieba z przeciwnej strony: cienie sa niebieskawe, nie czarne
+    const fill = new THREE.DirectionalLight(0x8fa8e8, 0.5);
+    fill.position.set(-SUN_DIR.x, 0.2, -SUN_DIR.z).multiplyScalar(100);
     this.scene.add(fill);
 
-    this.buildSky();
-    this.scene.add(this.sky);
+    this.sky = createSky(SUN_DIR, new THREE.Color(FOG_COLOR));
+    this.scene.add(this.sky.mesh);
+    this.post = new Ps1Post(this.renderer);
 
     this.bike = createBikeModel(opts.build, this.uniforms);
     this.scene.add(this.bike.group);
@@ -117,8 +122,17 @@ export class RideScene {
   resize(cssW: number, cssH: number) {
     this.cssW = cssW;
     this.cssH = cssH;
-    const { w, h } = internalSize(cssW, cssH, this.level);
+    const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+    const { w, h, cssW: cw, cssH: ch } = pixelFit(cssW, cssH, this.level, dpr);
     this.renderer.setSize(w, h, false);
+    this.post.setSize(w, h);
+    // canvas o rozmiarze = calkowita wielokrotnosc bufora, wysrodkowany (nadmiar obcina host)
+    const st = this.renderer.domElement.style;
+    st.position = "absolute";
+    st.width = `${cw}px`;
+    st.height = `${ch}px`;
+    st.left = `${(cssW - cw) / 2}px`;
+    st.top = `${(cssH - ch) / 2}px`;
     this.uniforms.uGrid.value.set(w * 0.4, h * 0.4);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -127,66 +141,6 @@ export class RideScene {
   /** Impuls kamery po uderzeniu (dziura, garb); pomijany przy prefers-reduced-motion. */
   impulse(amount: number) {
     if (!this.reducedMotion) this.shake = Math.max(this.shake, amount);
-  }
-
-  // ------------------------------------------------------------------ niebo
-
-  private buildSky() {
-    const geo = new THREE.SphereGeometry(900, 18, 10);
-    const pos = geo.attributes.position;
-    const colors = new Float32Array(pos.count * 3);
-    const horizon = new THREE.Color(0xf0dcae);
-    const mid = new THREE.Color(0x9cc4e6);
-    const zenith = new THREE.Color(0x4a88cc);
-    const c = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i) / 900;
-      if (y < 0) c.copy(horizon);
-      else if (y < 0.3) c.copy(horizon).lerp(mid, y / 0.3);
-      else c.copy(mid).lerp(zenith, Math.min(1, (y - 0.3) / 0.6));
-      colors.set([c.r, c.g, c.b], i * 3);
-    }
-    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false });
-    const dome = new THREE.Mesh(geo, mat);
-    dome.renderOrder = -3;
-    dome.frustumCulled = false;
-    this.sky.add(dome);
-    this.skyDisposables.push(geo, mat);
-
-    // slonce: tarcza z poswiata, ustawione w kierunku swiatla
-    const sunGeo = new THREE.CircleGeometry(26, 12);
-    const glowGeo = new THREE.CircleGeometry(60, 14);
-    const sunMat = new THREE.MeshBasicMaterial({ color: 0xfff4c8, fog: false, depthWrite: false });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8, fog: false, transparent: true, opacity: 0.25, depthWrite: false });
-    for (const [g, m, order] of [[glowGeo, glowMat, -2], [sunGeo, sunMat, -1]] as const) {
-      const mesh = new THREE.Mesh(g, m);
-      mesh.position.copy(SUN_DIR).multiplyScalar(800);
-      mesh.lookAt(0, 0, 0);
-      mesh.renderOrder = order;
-      mesh.frustumCulled = false;
-      this.sky.add(mesh);
-    }
-    this.skyDisposables.push(sunGeo, glowGeo, sunMat, glowMat);
-
-    // chmury: splaszczone bryly z pudelek, rozmieszczone wokol
-    const cb = new MeshBuilder();
-    cb.box(0, 0, 0, 90, 12, 40, 0, 0xffffff);
-    cb.box(30, 6, 5, 55, 14, 30, 0, 0xf6f1e8);
-    cb.box(-32, 3, -4, 50, 10, 32, 0, 0xe8e2d8);
-    const cloudGeo = cb.build()!;
-    const cloudMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false });
-    this.skyDisposables.push(cloudGeo, cloudMat);
-    for (let i = 0; i < 9; i++) {
-      const az = (i / 9) * Math.PI * 2 + 0.4;
-      const el = 0.2 + ((i * 37) % 11) / 11 * 0.35;
-      const cloud = new THREE.Mesh(cloudGeo, cloudMat);
-      cloud.position.set(Math.sin(az) * 700 * Math.cos(el), Math.sin(el) * 700, Math.cos(az) * 700 * Math.cos(el));
-      cloud.rotation.y = az;
-      cloud.frustumCulled = false;
-      cloud.renderOrder = -1;
-      this.sky.add(cloud);
-    }
   }
 
   // ------------------------------------------------------------------ klatka
@@ -250,15 +204,16 @@ export class RideScene {
       this.camera.updateProjectionMatrix();
     }
 
-    this.sky.position.copy(this.camera.position);
+    this.sky.mesh.position.copy(this.camera.position);
+    this.sky.update(this.time);
 
-    this.renderer.render(this.scene, this.camera);
+    this.post.render(this.scene, this.camera);
     this.sampleFps(dt);
   }
 
   /** Ponowne narysowanie ostatniej klatki (po zmianie rozmiaru w pauzie, gdy canvas sie wyczyscil). */
   redraw() {
-    this.renderer.render(this.scene, this.camera);
+    this.post.render(this.scene, this.camera);
   }
 
   /** Autodobor jakosci: pierwsze AUTO_WINDOW sekund (po rozgrzewce shaderow) liczymy czasy klatek. */
@@ -281,7 +236,8 @@ export class RideScene {
   dispose() {
     this.world.dispose();
     this.bike.dispose();
-    for (const d of this.skyDisposables) d.dispose();
+    this.sky.dispose();
+    this.post.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }

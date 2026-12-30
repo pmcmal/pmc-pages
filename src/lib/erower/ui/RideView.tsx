@@ -118,7 +118,7 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
     const ctx: RideContext = { stats: st, track: tr };
 
     const canvas = document.createElement("canvas");
-    canvas.className = "block h-full w-full";
+    canvas.className = "block"; // rozmiar i polozenie ustawia RideScene (calkowite skalowanie)
     canvas.style.imageRendering = "pixelated";
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", tRef.current("erower.ride.canvasLabel"));
@@ -340,7 +340,7 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
 
   return (
     <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: "none" }}>
-      <div ref={hostRef} className="absolute inset-0" />
+      <div ref={hostRef} className="absolute inset-0 overflow-hidden" />
 
       {/* HUD */}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start gap-2 p-2 text-xs font-semibold [text-shadow:0_1px_2px_#000] sm:text-sm">

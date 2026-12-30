@@ -12,9 +12,9 @@ export interface QualitySettings {
 }
 
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
-  low: { height: 240, range: 280, trees: 0.45 },
-  medium: { height: 300, range: 460, trees: 0.8 },
-  high: { height: 360, range: 680, trees: 1.1 },
+  low: { height: 270, range: 280, trees: 0.45 },
+  medium: { height: 360, range: 460, trees: 0.8 },
+  high: { height: 450, range: 680, trees: 1.1 },
 };
 
 export const QUALITY_ORDER: readonly QualityLevel[] = ["low", "medium", "high"];
@@ -37,10 +37,31 @@ export function chooseQuality(frameTimesMs: readonly number[], current: QualityL
   return current;
 }
 
-/** Rozmiar bufora wewnetrznego dla okna o danych proporcjach (parzyste, min. 2). */
-export function internalSize(cssWidth: number, cssHeight: number, level: QualityLevel): { w: number; h: number } {
-  const h = Math.min(QUALITY[level].height, Math.max(2, Math.round(cssHeight)));
-  const aspect = cssHeight > 0 ? cssWidth / cssHeight : 16 / 9;
-  const w = Math.max(2, Math.round(h * Math.min(3, Math.max(0.5, aspect))));
-  return { w, h };
+export interface PixelFit {
+  /** Rozmiar bufora wewnetrznego [px]. */
+  w: number;
+  h: number;
+  /** Ile pikseli ekranu (fizycznych) przypada na piksel bufora - zawsze calkowite. */
+  scale: number;
+  /** Rozmiar canvasa w px CSS: w*scale/dpr, wiec piksel bufora = rowna liczba pikseli ekranu. */
+  cssW: number;
+  cssH: number;
+}
+
+/**
+ * Dobor bufora tak, by skalowanie bylo o CALKOWITA wielokrotnosc pikseli ekranu.
+ * Dlaczego: przy ulamkowym skalowaniu (np. 1.7x) czesc pikseli jest szersza od reszty
+ * i obraz "faluje" lub sie rozmywa. Bufor jest minimalnie wiekszy od okna
+ * (ceil), a nadmiar obcina host (overflow hidden), wiec canvas zawsze pokrywa okno.
+ */
+export function pixelFit(cssWidth: number, cssHeight: number, level: QualityLevel, dpr = 1): PixelFit {
+  const d = Math.max(0.5, dpr || 1);
+  const devW = Math.max(2, cssWidth * d);
+  const devH = Math.max(2, cssHeight * d);
+  const target = Math.min(QUALITY[level].height, devH);
+  const scale = Math.max(1, Math.round(devH / target));
+  const maxW = Math.ceil(devH / scale) * 3; // pas bezpieczenstwa dla ekstremalnych proporcji
+  const h = Math.max(2, Math.ceil(devH / scale));
+  const w = Math.max(2, Math.min(maxW, Math.ceil(devW / scale)));
+  return { w, h, scale, cssW: (w * scale) / d, cssH: (h * scale) / d };
 }
