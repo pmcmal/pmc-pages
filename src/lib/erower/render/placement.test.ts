@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createTrack } from "../track";
-import { CHECKPOINT_CLEARANCE, groundHeight, PLOTS_END, rightVector, waterDip, WATER_BODIES, worldPos } from "./placement";
+import { CHECKPOINT_CLEARANCE, groundHeight, PLOTS_END, rightVector, urbanWeight, waterDip, WATER_BODIES, worldPos } from "./placement";
 
 const track = createTrack(1990);
 
@@ -90,5 +90,22 @@ describe("rekwizyty przy punktach kontrolnych w skali mapy", () => {
         expect(Math.abs(groundHeight(track, s, lat) - groundHeight(track, s + 0.002, lat))).toBeLessThan(0.05);
       }
     }
+  });
+});
+
+describe("start i miejscowosci", () => {
+  it("przed startem (s < 0) droga biegnie prosto do tylu, bez skoku na s = 0", () => {
+    const a = worldPos(track, 0, 0);
+    const b = worldPos(track, -30, 0);
+    expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeCloseTo(30, 3);
+    expect(b.heading).toBeCloseTo(a.heading);
+    expect(Math.abs(groundHeight(track, -0.001, 20) - groundHeight(track, 0.001, 20))).toBeLessThan(0.01);
+  });
+  it("zabudowa miejska jest w centrum miast, nie na polach; rowek przy drodze znika w miescie", () => {
+    const town = track.checkpoints.find((c) => c.id === "powiat")!.s;
+    expect(urbanWeight(track, town)).toBe(1);
+    expect(urbanWeight(track, 400)).toBe(0);
+    const hw = track.halfWidthAt(400);
+    expect(groundHeight(track, 400, hw + 2.6)).toBeLessThan(track.heightAt(400) - 0.3);
   });
 });

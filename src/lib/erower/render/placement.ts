@@ -25,9 +25,16 @@ const smooth = (a: number, b: number, v: number) => {
 
 /** Pozycja na poziomie drogi: pointAt(s) + prawy wektor * lateral. */
 export function worldPos(track: Track, s: number, lateral: number): WorldPos {
-  const p = track.pointAt(s);
+  // przed startem (s < 0) droga biegnie prosto do tylu, by za rowerem tez byl swiat
+  const p = track.pointAt(Math.max(0, s));
+  const back = Math.min(0, s);
   const r = rightVector(p.heading);
-  return { x: p.x + r.x * lateral, y: p.y, z: p.z + r.z * lateral, heading: p.heading };
+  return {
+    x: p.x + Math.sin(p.heading) * back + r.x * lateral,
+    y: p.y,
+    z: p.z + Math.cos(p.heading) * back + r.z * lateral,
+    heading: p.heading,
+  };
 }
 
 /** Szum terenu 2D z sinusow (gladki, bez tablic, deterministyczny). Zakres ok. +-1.1. */
@@ -92,6 +99,32 @@ export function waterLevel(track: Track, w: WaterBody): number {
   return track.heightAt(w.s) - w.depth * 0.45;
 }
 
+/** Miejscowosci z kraweznikiem i chodnikiem (id punktow kontrolnych). */
+const URBAN_IDS = new Set(["miasteczko", "powiat", "miasto"]);
+/** Do tej odleglosci od centrum jest pelna zabudowa miejska, dalej szybko znika [m]. */
+export const URBAN_CORE = 150;
+
+/** Stopien zabudowy miejskiej 0..1 w punkcie s: 1 w miescie, 0 na polach (plynnie na obrzezach). */
+export function urbanWeight(track: Track, s: number): number {
+  let w = 0;
+  for (const cp of track.checkpoints) {
+    if (!URBAN_IDS.has(cp.id)) continue;
+    const d = Math.abs(s - cp.s);
+    if (d < URBAN_CORE + 50) w = Math.max(w, 1 - smooth(URBAN_CORE, URBAN_CORE + 50, d));
+  }
+  return w;
+}
+
+/** Wydmy po lewej stronie drogi przy morzu (po prawej jest plaza i woda). */
+function duneBump(s: number, lateral: number): number {
+  const sea = WATER_BODIES[1];
+  if (lateral > -8) return 0;
+  const along = 1 - Math.abs(s - sea.s) / (sea.halfLength + 40);
+  if (along <= 0) return 0;
+  const ridge = 0.5 + 0.5 * Math.sin(s * 0.045 + lateral * 0.16) * Math.sin(lateral * 0.11 - s * 0.02 + 1);
+  return 1.6 * smooth(0, 0.3, along) * smooth(8, 20, -lateral) * ridge;
+}
+
 /**
  * Wysokosc terenu w (s, lateral). Jezdnia i pobocze maja wysokosc drogi, dalej
  * teren faluje coraz mocniej. Ta sama funkcja daje siatke terenu, pozycje roweru
@@ -104,5 +137,11 @@ export function groundHeight(track: Track, s: number, lateral: number): number {
   if (a <= hw + 0.6) return y0;
   const t = smooth(hw + 0.6, hw + 16, a);
   const shoulder = -0.15 * smooth(hw + 0.6, hw + 2, a);
-  return y0 + shoulder + terrainNoise(s, lateral) * 2.6 * t - waterDip(s, lateral);
+  // row przy drodze: plytki rowek poza miastem (w miescie jest chodnik)
+  let ditch = 0;
+  if (a < hw + 4.6) {
+    const bump = 1 - Math.min(1, Math.abs(a - (hw + 2.6)) / 1.5);
+    ditch = -0.32 * Math.max(0, bump) * (1 - urbanWeight(track, s));
+  }
+  return y0 + shoulder + ditch + terrainNoise(s, lateral) * 2.6 * t + duneBump(s, lateral) * t - waterDip(s, lateral);
 }

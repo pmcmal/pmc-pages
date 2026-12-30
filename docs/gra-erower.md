@@ -96,13 +96,13 @@ Ceny w zł, rynek wtórny. Poziomy (`tier`) odblokowują się wyzwaniami.
 ## Jazda 3D (render/)
 - three.js, render do niskiej rozdzielczości (wysokość 240–360 px zależnie od jakości) i skalowanie `nearest`.
   - Styl PS1: przyciąganie wierzchołków do siatki ekranu w shaderze (`onBeforeCompile`), mgła, mało poligonów, kolory płaskie lub z małymi teksturami z `<canvas>`.
-- Świat generowany kawałkami po 200 m wokół gracza (recykling):
-  - wstęga drogi z kolorem nawierzchni + teren po bokach (±60 m, wysokość z drogi + szum, wiersze co 4 m);
-  - drzewa i słupy z liniami (instancing);
-  - na pierwszych 100 m działki: płoty, altanki, grządki, brama „Działki” (25 m);
-  - przy punktach kontrolnych domy, sklep z szyldem, wiatrak na wzgórzu, jezioro, bloki miasta;
-  - tablice z nazwą miejscowości;
-  - przeszkody z `track.obstaclesBetween`.
+- Świat generowany kawałkami po 200 m wokół gracza (recykling; kawałek -1 to działki za bramą, s < 0, bo kamera na starcie patrzy do tyłu):
+  - tekstury: jeden atlas 512x512 z kafelkami 32x32 rysowany w kodzie (`textures.ts`), filtr najbliższy (ostre piksele), zawijanie kafelka w shaderze; asfalt z łatami, szuter, pola (zboże, orka, rzepak, ziemniaki), cegła, eternit, okna;
+  - teren: siatka 4 m x 33 pól (droga, pobocze, rów, pola); kafelek wybiera `layout.ts` (`fieldTile`), w miastach krawężnik i chodnik;
+  - plan obiektów (`layout.ts`, czysta logika, ziarno trasy + numer kawałka, testy): nic nie stoi na jezdni, w wodzie ani na innym obiekcie;
+  - rysowanie obiektów (`props.ts`) do jednej siatki na kawałek (`MeshBuilder`): działki (altanki, tunele, grządki, pranie...), wieś (domy z ogródkami, stodoły, stogi, traktory, kapliczki, przystanek PKS), miasta (bloki z oknami, sklepy z szyldami, stacja paliw, kościół, billboardy, zebra, znaki), jezioro (pomost, łódka, wędkarz, trzciny), plaża (parawany, parasole, latarnia, żaglówki);
+  - ruch: ptaki (instancing), dym z kominów, auta z naprzeciwka, kołysanie drzew/zbóż i woda (shader), lopaty wiatraka; `World.animate(time)` korzysta z pozycji z ostatniego `update(s)`;
+  - przeszkody z `track.obstaclesBetween`, słupy z przewodami, tablice z nazwą miejscowości.
 - Rower i jeździec z prymitywów (koła, rama, bateria widoczna na ramie, kolor zależny od części).
 - Kamera za rowerem, łagodnie podążająca, przechył z `lean`.
 - **HUD**:
