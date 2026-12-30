@@ -3,6 +3,7 @@
 // Wszystko proceduralnie: pudelka, bryly obrotowe, dachy, panele z kafelkami atlasu.
 import type { Track } from "../track";
 import { MeshBuilder } from "./builder";
+import { plant, plantForKind, type Plant } from "./nature";
 import { groundHeight, waterLevel, WATER_BODIES, worldPos } from "./placement";
 import type { Item, Kind } from "./layout";
 import { SIGN_SLOT, TILE, signTileId, type SignStyle } from "./textures";
@@ -29,6 +30,8 @@ export interface EmitCtx {
   /** Wierzcholki kominow (dym) i srodki wiatrakow (obracane lopaty). */
   chimneys: Array<[number, number, number]>;
   windmills: Array<{ x: number; y: number; z: number; rot: number }>;
+  /** Lista roslin z gotowych modeli; brak = modele niewczytane, rysujemy bryly. */
+  plants?: Plant[];
 }
 
 const SHOP_SIGN: SignStyle = { bg: "#c8372d", fg: "#fff6d8" };
@@ -1031,6 +1034,38 @@ const EMITTERS: Partial<Record<Kind, Emitter>> = {
   windbreak, umbrella, towel, sandcastle: (p) => sandcastle(p), lighthouse: (p) => lighthouse(p), sailboat,
 };
 
+/**
+ * Roslina z planu jako gotowy model (lub kilka). true = obsluzone, nic wiecej nie rysujemy.
+ * Uprawy (crop) sadzi vegetation.ts wprost po polach, wiec tu tylko je pomijamy.
+ */
+function emitPlants(plants: Plant[], t: Track, it: Item, x: number, y: number, z: number): boolean {
+  if (it.k === "crop") return true;
+  const one = plantForKind(it.k, x, y, z, it.a, it.b, it.c);
+  if (one) {
+    plants.push(one);
+    return true;
+  }
+  const put = (m: string, ds: number, dl: number, k: number, scale: number) => {
+    const s = it.s + ds;
+    const l = it.l + dl;
+    const p = worldPos(t, s, l);
+    plants.push(plant(m, p.x, groundHeight(t, s, l) - 0.03, p.z, hash(k + it.a * 91), hash(k * 3 + it.b * 57), scale));
+  };
+  if (it.k === "flowers" || it.k === "tallgrass" || it.k === "reeds") {
+    const n = it.k === "reeds" ? 5 : 7;
+    for (let i = 0; i < n; i++) put(it.k, (hash(i + it.c * 40) - 0.5) * 2.2, (hash(i * 7 + it.a * 40) - 0.5) * 1.6, i, 0.8 + hash(i + it.b * 33) * 0.6);
+    return true;
+  }
+  if (it.k === "hedge") {
+    // miedza: rzad krzakow w poprzek pola
+    const len = Math.max(4, it.n) * 3;
+    const side = Math.sign(it.l) || 1;
+    for (let d = -len / 2; d < len / 2; d += 1.2) put(hash(d) < 0.5 ? "bush_a" : "bush_b", (hash(d + 3) - 0.5) * 0.6, d * side, d + 50, 0.9 + hash(d + 9) * 0.5);
+    return true;
+  }
+  return false;
+}
+
 /** Polowa obrysu [m]: y = najnizszy punkt terenu pod obrysem (dom nie wisi na stoku). */
 const FOOTPRINT: Partial<Record<Kind, number>> = {
   house: 4, barn: 5, block: 8, shop: 5, petrol: 8, church: 7, warehouse: 8, sklep: 5, windmill: 3, gazebo: 2, tunnel: 3, tractor: 2,
@@ -1078,6 +1113,7 @@ export function emitItem(ctx: EmitCtx, it: Item) {
     b.box(pos.x, y + 0.82, pos.z, 0.19, 0.2, 0.13, pos.heading, 0xc83a2a);
     return;
   }
+  if (ctx.plants && emitPlants(ctx.plants, t, it, pos.x, y, pos.z)) return;
   const fn = EMITTERS[it.k];
   if (!fn) return;
   fn(new Pad(b, pos.x, y, pos.z, rot), it, ctx);

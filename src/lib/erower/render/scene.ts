@@ -13,6 +13,8 @@ import { SUN_DIR } from "./sun";
 import { getPickupProgress } from "../sim/ride";
 import { Pickups } from "./pickups";
 import { World } from "./world";
+import { preloadRideAssets } from "./assets";
+import { natureReady } from "./nature";
 import { EventsView, Weather } from "./events-view";
 
 /**
@@ -160,7 +162,20 @@ export class RideScene {
     this.scene.add(this.weather.group);
 
     this.applyQuality();
+
+    // Gdy modeli nie ma jeszcze w pamieci (brak ekranu ladowania): wczytaj je i przebuduj swiat.
+    // Do tego czasu (albo przy bledzie sieci) widac ksztalty proceduralne.
+    if (!natureReady()) {
+      preloadRideAssets()
+        .then(() => {
+          if (this.disposed) return;
+          this.world.rebuild();
+          this.first = true;
+        })
+        .catch((e) => console.warn("e-rower: nie udalo sie wczytac modeli", e));
+    }
   }
+  private disposed = false;
 
   get quality(): QualityLevel {
     return this.level;
@@ -462,6 +477,7 @@ export class RideScene {
   }
 
   dispose() {
+    this.disposed = true;
     this.world.dispose();
     this.pickups.dispose();
     this.bike.dispose();

@@ -137,6 +137,8 @@ Odblokowania poziomów (`economy.TIER_UNLOCKS`): sklep → 1, miasteczko → 2, 
   - rysowanie obiektów (`props.ts`) do jednej siatki na kawałek (`MeshBuilder`): działki (altanki, tunele, grządki, pranie...), wieś (domy z ogródkami, stodoły, stogi, traktory, kapliczki, przystanek PKS), miasta (bloki z oknami, sklepy z szyldami, stacja paliw, kościół, billboardy, zebra, znaki), jezioro (pomost, łódka, wędkarz, trzciny), plaża (parawany, parasole, latarnia, żaglówki);
   - ruch: ptaki (instancing), dym z kominów, auta z naprzeciwka, kołysanie drzew/zbóż i woda (shader), lopaty wiatraka; `World.animate(time)` korzysta z pozycji z ostatniego `update(s)`;
   - przeszkody z `track.obstaclesBetween`, słupy z przewodami, tablice z nazwą miejscowości.
+- Przyroda z gotowych modeli CC0 (`render/nature.ts`, `public/erower/models/nature/nature.glb`, źródła w `CREDITS.md`): drzewa, krzaki, trawa, kwiaty, kamienie i uprawy rysowane instancingiem (jeden draw call na model), daleko uproszczone wersje drzew (`*_far`), drobnica tylko blisko gracza, zasięgi per jakość. Dosiewanie (kępy przy poboczu, rzędy upraw, linia drzew na horyzoncie): `vegetation.ts` (`scatterNature`). Bez wczytanych modeli świat rysuje dawne bryły proceduralne.
+- Ziemia i droga mają własny materiał (`render/ground.ts`): faktura liczona w shaderze z jednej tekstury szumu (trawa, bruzdy pól, asfalt z koleinami, szuter, droga gruntowa, postrzępione pobocze).
 - Rower i jeździec z prymitywów (koła, rama, bateria widoczna na ramie, kolor zależny od części).
 - Kamera za rowerem, łagodnie podążająca, przechył z `lean`.
 - **HUD**:
