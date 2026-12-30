@@ -8,7 +8,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 export const MODEL_BASE = "/erower/models/";
 
 /** Pliki przyrody i terenu (drzewa, krzaki, trawa, kwiaty, kamienie, uprawy). Sciezki wzgledem MODEL_BASE. */
-export const NATURE_MODELS: string[] = [];
+export const NATURE_MODELS: string[] = ["nature/nature.glb"];
 /** Pliki postaci (rowerzysta, pies). Sciezki wzgledem MODEL_BASE. */
 export const CHARACTER_MODELS: string[] = [];
 

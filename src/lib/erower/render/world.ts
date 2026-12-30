@@ -10,10 +10,12 @@ import * as THREE from "three";
 import { toGameKm } from "../scale";
 import { rng, type Track } from "../track";
 import { MeshBuilder } from "./builder";
+import { createGroundMaterial, GROUND } from "./ground";
 import { CHUNK, fieldTile, planChunk } from "./layout";
+import { NatureLayer, natureReady, type Plant } from "./nature";
 import { QUALITY, type QualityLevel } from "./quality";
 import { PLOTS_END, PLOTS_GATE_S, WATER_BODIES, groundHeight, rightVector, urbanWeight, waterLevel, worldPos, type WaterBody } from "./placement";
-import { buildTufts } from "./vegetation";
+import { buildTufts, scatterNature } from "./vegetation";
 import { buildWaterGeometry, createWaterMaterial } from "./water";
 import { buildCarGeometry, emitItem, type EmitCtx, type SignReq } from "./props";
 import { TILE, atlasTexture, signTexture, tileRect, type SignStyle } from "./textures";
@@ -55,8 +57,11 @@ const hash2 = (a: number, b: number) => {
   return x - Math.floor(x);
 };
 
-const GRASS_TILES = new Set<number>([TILE.GRASS, TILE.GRASS2, TILE.TUFTS, TILE.MEADOW, TILE.VERGE]);
-const CROP_TILES = new Set<number>([TILE.WHEAT, TILE.RAPE, TILE.POTATO, TILE.PLOWED, TILE.STUBBLE]);
+/** Kafelek z planu (layout.ts) -> rodzaj nawierzchni dla shadera ziemi. */
+const KIND_OF_TILE: Record<number, number> = {
+  [TILE.MEADOW]: GROUND.MEADOW, [TILE.WHEAT]: GROUND.WHEAT, [TILE.STUBBLE]: GROUND.STUBBLE, [TILE.PLOWED]: GROUND.PLOWED,
+  [TILE.RAPE]: GROUND.RAPE, [TILE.POTATO]: GROUND.POTATO, [TILE.SOIL]: GROUND.SOIL, [TILE.SAND]: GROUND.SAND,
+};
 
 /** Wartosc aSway oznaczajaca wode (przewijane uv zamiast kolysania). */
 const WATER_FLAG = 100;
@@ -77,6 +82,8 @@ export class World {
   private readonly signTextures = new Map<string, THREE.CanvasTexture>();
   private readonly signMaterials = new Map<string, THREE.MeshBasicMaterial>();
   private readonly atlasMat: THREE.MeshLambertMaterial;
+  private readonly ground: ReturnType<typeof createGroundMaterial>;
+  private readonly nature: NatureLayer;
   private readonly smokeMat: THREE.MeshLambertMaterial;
   /** Material cieni: te same kafelki/alfa i kolysanie co atlas, inaczej cien trawy bylby pelnym kwadratem. */
   private readonly depthMat: THREE.MeshDepthMaterial;
@@ -101,6 +108,10 @@ export class World {
     this.names = opts.placeNames;
     this.quality = opts.quality;
     this.atlasMat = this.makeAtlasMaterial();
+    this.ground = createGroundMaterial(this.wet);
+    this.nature = new NatureLayer({ uTime: this.time, uWindVec: this.windVec, uWindAmp: this.windAmp, uWet: this.wet });
+    this.nature.setQuality(opts.quality);
+    this.group.add(this.nature.group);
     this.waterMat = createWaterMaterial(this.time);
     this.depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: this.atlas, alphaTest: 0.5 });
     this.depthMat.onBeforeCompile = (shader, renderer) => this.atlasMat.onBeforeCompile(shader, renderer);
@@ -190,6 +201,7 @@ export class World {
   /** Wlacza cienie: rekwizyty odbieraja je zawsze, a rzucaja tylko kawalki blisko gracza (shadowFocus). */
   setShadows(on: boolean) {
     this.shadows = on;
+    this.nature.setShadows(on);
     for (const c of this.chunks.values()) this.applyShadowFlags(c, this.lastShadowS);
   }
 
@@ -211,6 +223,12 @@ export class World {
   setQuality(q: QualityLevel) {
     if (q === this.quality) return;
     this.quality = q;
+    this.nature.setQuality(q);
+    this.rebuild();
+  }
+
+  /** Usuwa wszystkie kawalki; nastepny update(s, true) zbuduje je od nowa (np. po wczytaniu modeli). */
+  rebuild() {
     for (const c of [...this.chunks.values()]) this.removeChunk(c);
   }
 
@@ -230,6 +248,8 @@ export class World {
     for (let i = from; i <= to; i++) if (!this.chunks.has(i)) missing.push(i);
     missing.sort((a, b) => Math.abs(a - ci) - Math.abs(b - ci));
     for (const i of immediate ? missing : missing.slice(0, 1)) this.addChunk(i);
+    const p = this.track.pointAt(Math.max(0, s));
+    this.nature.update(p.x, p.z, p.heading);
   }
 
   /** Pogoda: wiatr jako wektor swiata XZ [m/s] (wzmacnia kolysanie roslin) i mokro 0..1. */
@@ -334,6 +354,8 @@ export class World {
   dispose() {
     for (const c of [...this.chunks.values()]) this.removeChunk(c);
     this.atlas.dispose();
+    this.ground.dispose();
+    this.nature.dispose();
     for (const t of this.signTextures.values()) t.dispose();
     for (const m of this.signMaterials.values()) m.dispose();
     for (const m of [this.atlasMat, this.depthMat, this.waterMat, this.smokeMat, this.wireMat]) m.dispose();
@@ -344,6 +366,7 @@ export class World {
 
   private removeChunk(c: Chunk) {
     this.group.remove(c.group);
+    this.nature.removeChunk(c.index);
     for (const d of c.disposables) d.dispose();
     this.chunks.delete(c.index);
   }
@@ -379,7 +402,11 @@ export class World {
     this.buildObstacles(b, s0, s1);
     this.buildDashes(b, s0, s1);
     this.buildPoles(b, chunk, s0, s1);
-    for (const it of planChunk(this.track, index, { density: QUALITY[this.quality].trees })) emitItem(ctx, it);
+    // z wczytanymi modelami drzewa i rosliny trafiaja na liste (instancing), a nie do siatki kawalka
+    const plants: Plant[] | undefined = natureReady() ? [] : undefined;
+    ctx.plants = plants;
+    const items = planChunk(this.track, index, { density: QUALITY[this.quality].trees });
+    for (const it of items) emitItem(ctx, it);
     this.buildGate(ctx, s0, s1);
     this.buildCheckpointSigns(ctx, s0, s1);
     b.noBottom = true;
@@ -392,8 +419,12 @@ export class World {
       chunk.group.add(props);
       chunk.disposables.push(geo);
     }
+    if (plants) {
+      for (const p of scatterNature(this.track, index, s0, s1, items, QUALITY[this.quality].tufts)) plants.push(p);
+      this.nature.setChunk(index, plants);
+    }
     // trawa i kwiaty przy drodze (osobna siatka: nie rzuca cieni, ma wlasne zasiegi gestosci)
-    const tufts = buildTufts(this.track, index, s0, s1, QUALITY[this.quality].tufts);
+    const tufts = buildTufts(this.track, index, s0, s1, QUALITY[this.quality].tufts * (plants ? 0.6 : 1));
     if (tufts) {
       const tm = new THREE.Mesh(tufts, this.atlasMat);
       tm.receiveShadow = this.shadows;
@@ -470,9 +501,7 @@ export class World {
     }
     const pos = new Float32Array(N * 3);
     const col = new Float32Array(N * 3);
-    const uv = new Float32Array(N * 2);
-    const til = new Float32Array(N * 4);
-    const sway = new Float32Array(N);
+    const ground = new Float32Array(N * 4);
     let n = 0;
     const waterRange = (s: number) => WATER_BODIES.find((w) => Math.abs(s - w.s) < w.halfLength + 30);
     for (let i = 0; i < rows - 1; i++) {
@@ -489,83 +518,61 @@ export class World {
         const kd = kc + 1;
         const lc = (pl[ka] + pl[kb] + pl[kc] + pl[kd]) / 4;
         const road = j === OUT + 3;
-        let tile: number;
+        let kind: number;
         if (road) {
-          tile = surf === "asphalt" ? (hash2(Math.floor(sc / 24), 5) < 0.5 ? TILE.ASPHALT_A : TILE.ASPHALT_B) : surf === "gravel" ? TILE.GRAVEL : surf === "dirt" ? TILE.DIRT : TILE.GRASS;
+          kind = surf === "asphalt" ? GROUND.ASPHALT : surf === "gravel" ? GROUND.GRAVEL : surf === "dirt" ? GROUND.DIRT : GROUND.TRACK;
         } else if (j === OUT + 2 || j === OUT + 4) {
-          tile = urban ? TILE.CURB : TILE.SHOULDER;
+          kind = urban ? GROUND.CURB : GROUND.VERGE;
         } else if (j === OUT + 1 || j === OUT + 5 || j === OUT || j === OUT + 6) {
-          tile = urban ? TILE.PAVEMENT : TILE.VERGE;
+          kind = urban ? GROUND.PAVEMENT : GROUND.VERGE;
         } else if ((j === OUT - 1 || j === OUT + 7) && urban) {
-          tile = TILE.PAVEMENT;
+          kind = GROUND.PAVEMENT;
         } else {
-          tile = fieldTile(t, sc, lc);
+          let tile = fieldTile(t, sc, lc);
           if (w && lc > 0) {
             const yc = (py[ka] + py[kb] + py[kc] + py[kd]) / 4;
             if (yc < wl + 0.7) tile = TILE.SAND;
           }
+          kind = KIND_OF_TILE[tile] ?? GROUND.GRASS;
         }
-        // kolory: sam kafelek, tylko lekka zmiana jasnosci per pole (nie gradient)
-        const br = road ? 0.97 + hash2(sc, j) * 0.06 : 0.9 + hash2(sc * 0.37, j * 1.7 + lc * 0.1) * 0.16;
-        const r = tileRect(tile);
-        const corner = (k: number, row: number, jj: number) => {
+        // kazde pole uprawne (kratka 64x30 m) ma lekko inny odcien, sasiednie lany sie roznia
+        const field = kind >= GROUND.WHEAT && kind <= GROUND.POTATO;
+        const hv = hash2(Math.floor(sc / 64) + (lc < 0 ? 311 : 0), Math.floor(Math.abs(lc) / 30) + 5);
+        const tr = field ? 0.9 + hv * 0.2 : 1;
+        const tg = field ? 0.93 + hv * 0.12 : 1;
+        const tb = field ? 0.9 + (1 - hv) * 0.14 : 1;
+        const corner = (k: number) => {
           const o = n++;
+          const row = Math.floor(k / COLS);
           pos[o * 3] = px[k];
           pos[o * 3 + 1] = py[k];
           pos[o * 3 + 2] = pz[k];
           nrm[o * 3] = nodeN[k * 3];
           nrm[o * 3 + 1] = nodeN[k * 3 + 1];
           nrm[o * 3 + 2] = nodeN[k * 3 + 2];
-          // jasnosc per wezel (nie per pole): sasiednie pola plynnie przechodza w siebie
-          const nb = road ? br : 0.9 + hash2((s0 + row * ROW) * 0.37, (k % COLS) * 1.7) * 0.2;
-          // zielen: gladkie plamy cieplejsze/chlodniejsze (szum ciagly po wezlach, wiec bez szwow);
-          // uprawy: kazde pole (kratka 64x30 m) ma wlasny odcien, wiec sasiednie lany sie od siebie roznia
-          let tr = 1;
-          let tg = 1;
-          let tb = 1;
-          if (GRASS_TILES.has(tile)) {
-            const nz = Math.sin(pl[k] * 0.06 + (s0 + row * ROW) * 0.017) * 0.5 + Math.sin(pl[k] * 0.021 - (s0 + row * ROW) * 0.041 + 2) * 0.5;
-            tr = 1 + nz * 0.09;
-            tg = 1 + nz * 0.025 - 0.02;
-            tb = 1 - nz * 0.14;
-          } else if (CROP_TILES.has(tile)) {
-            const hv = hash2(Math.floor(sc / 64) + (lc < 0 ? 311 : 0), Math.floor(Math.abs(lc) / 30) + 5);
-            tr = 0.92 + hv * 0.16;
-            tg = 0.94 + hv * 0.1;
-            tb = 0.92 + (1 - hv) * 0.1;
-          }
-          col[o * 3] = nb * tr;
-          col[o * 3 + 1] = nb * tg;
-          col[o * 3 + 2] = nb * tb;
-          if (road) {
-            uv[o * 2] = jj;
-            uv[o * 2 + 1] = (s0 + row * ROW - s0) / 8;
-          } else {
-            uv[o * 2] = pl[k] / 5;
-            uv[o * 2 + 1] = (row * ROW) / 5;
-          }
-          til[o * 4] = r.col;
-          til[o * 4 + 1] = r.row;
-          til[o * 4 + 2] = r.w;
-          til[o * 4 + 3] = r.h;
+          col[o * 3] = tr;
+          col[o * 3 + 1] = tg;
+          col[o * 3 + 2] = tb;
+          ground[o * 4] = pl[k];
+          ground[o * 4 + 1] = s0 + row * ROW;
+          ground[o * 4 + 2] = kind;
+          ground[o * 4 + 3] = hws[row];
         };
         // (a,b,c) i (b,d,c): ta sama orientacja co poprzednia siatka indeksowana
-        corner(ka, i, 0);
-        corner(kb, i, 1);
-        corner(kc, i + 1, 0);
-        corner(kb, i, 1);
-        corner(kd, i + 1, 1);
-        corner(kc, i + 1, 0);
+        corner(ka);
+        corner(kb);
+        corner(kc);
+        corner(kb);
+        corner(kd);
+        corner(kc);
       }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    g.setAttribute("aTile", new THREE.BufferAttribute(til, 4));
-    g.setAttribute("aSway", new THREE.BufferAttribute(sway, 1));
+    g.setAttribute("aGround", new THREE.BufferAttribute(ground, 4));
     g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
-    return new THREE.Mesh(g, this.atlasMat);
+    return new THREE.Mesh(g, this.ground.material);
   }
 
   private buildWater(chunk: Chunk, s0: number, s1: number) {

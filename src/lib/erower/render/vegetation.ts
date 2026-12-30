@@ -5,14 +5,16 @@
 import * as THREE from "three";
 import { rng, type Track } from "../track";
 import { MeshBuilder } from "./builder";
-import { fieldTile, inWater } from "./layout";
-import { WATER_BODIES, groundHeight, urbanWeight, worldPos } from "./placement";
+import { fieldTile, forestWeight, inWater, type Item, type Kind } from "./layout";
+import { plant, type Plant } from "./nature";
+import { PLOTS_END, WATER_BODIES, groundHeight, urbanWeight, worldPos } from "./placement";
 import { TILE } from "./textures";
 
 /** Kafelki, na ktorych rosnie trawa (reszta to zboze, orka, piasek...). */
 const GRASSY = new Set<number>([TILE.GRASS, TILE.GRASS2, TILE.TUFTS, TILE.MEADOW]);
 
-const GRASS_COLORS = [0x5e9a34, 0x6fa83c, 0x4f8a2f, 0x80b044, 0x5a8f3a, 0x93b84a];
+// te same tony co trawa w shaderze ziemi (ground.ts), zeby kepki z niej "wyrastaly"
+const GRASS_COLORS = [0x689a34, 0x76a63a, 0x5a8a2e, 0x84ae42, 0x628f32, 0x8cac44];
 const DRY_COLORS = [0xa8a24c, 0xb8aa58, 0x98a048];
 const FLOWER_COLORS = [0xf6f2e4, 0xf2c630, 0xe66a8c, 0x7a8ee8, 0xb878d8, 0xf08a3c];
 
@@ -116,4 +118,109 @@ function emitTuft(b: MeshBuilder, x: number, y: number, z: number, s: number, l:
       b.triUv([fx - r * ax, y + fh, fz - r * az], [fx + r * ax, y + fh, fz + r * az], [fx, y + fh - r * 1.1, fz], c, [0, 0], [1, 0], [0.5, 1], [2.6, 2.6, 2.6], true);
     }
   }
+}
+
+// ---------------------------------------------------------------- rosliny z gotowych modeli
+
+/** Obiekty, na ktorych miejscu nie sadzimy niczego (polowa obrysu w metrach). */
+const SOLID: Partial<Record<Kind, number>> = {
+  house: 7, barn: 9, block: 11, shop: 9, petrol: 12, church: 11, warehouse: 12, sklep: 11, windmill: 6, kiosk: 3, vegstand: 3,
+  busstop: 3, gazebo: 3, tunnel: 4, bed: 2, haystack: 3, bale: 1.5, tractor: 3, shrine: 2, well: 2, windbreak: 2, towel: 2, umbrella: 2,
+};
+
+/**
+ * Dosiewanie przyrody poza planem obiektow: kepy przy poboczu, lany zboza i kukurydzy w rzedach,
+ * rzepak, krzaki i kamienie na lakach oraz pas drzew na horyzoncie (zeby za polami nie bylo
+ * pustki). Deterministyczne z ziarna trasy i numeru kawalka.
+ */
+export function scatterNature(track: Track, index: number, s0: number, s1: number, items: readonly Item[], density: number): Plant[] {
+  const out: Plant[] = [];
+  const rand = rng((Math.imul(track.seed, 374761393) ^ (index * 668265263 + 5)) >>> 0);
+  const sea = WATER_BODIES[1];
+  const solid = items.filter((it) => SOLID[it.k] !== undefined);
+  const from = Math.max(s0, 0);
+
+  const free = (s: number, l: number) => !solid.some((it) => Math.hypot(it.s - s, it.l - l) < SOLID[it.k]!) && !(l > 0 && inWater(track, s, l));
+  const put = (m: string, s: number, l: number, scale: number, tall = 1) => {
+    const p = worldPos(track, s, l);
+    const item = plant(m, p.x, groundHeight(track, s, l) - 0.04, p.z, rand(), rand(), scale, tall);
+    out.push(item);
+    return item;
+  };
+
+  for (const side of [-1, 1]) {
+    for (let s = from; s < s1; s += 1) {
+      const hw = track.halfWidthAt(s);
+      if (urbanWeight(track, s) > 0.5 || Math.abs(s - sea.s) < sea.halfLength + 40) continue;
+      // kepy przy poboczu: gestsze tuz za krawedzia, kwiaty skupiskami
+      const n = Math.floor(2.2 * density + rand());
+      for (let i = 0; i < n; i++) {
+        const l = side * (hw + 0.9 + rand() * rand() * 11);
+        const ss = s + rand();
+        if (!GRASSY.has(fieldTile(track, ss, l)) || !free(ss, l)) continue;
+        const patchy = hash2(Math.floor(ss / 9), Math.floor(l / 6));
+        const roll = rand();
+        if (patchy < 0.22 && roll < 0.6) put(patchy < 0.07 ? "cornflower" : "flowers", ss, l, 0.6 + rand() * 0.5);
+        else if (roll < 0.14 && Math.abs(l) > hw + 2.5) put("tallgrass", ss, l, 0.8 + rand() * 0.5);
+        else put("grass", ss, l, 0.7 + rand() * 0.7, 0.8 + rand() * 0.4);
+      }
+    }
+  }
+
+  // uprawy w rzedach wzdluz drogi (tylko blisko drogi; dalej wystarcza faktura ziemi)
+  for (const side of [-1, 1]) {
+    for (let lane = 0; lane < 10; lane++) {
+      const off = 5.4 + lane * 1.5;
+      for (let s = Math.ceil(from / 1.3) * 1.3; s < s1; s += 1.3) {
+        const l = side * (track.halfWidthAt(s) + off);
+        const tile = fieldTile(track, s, l);
+        if (tile !== TILE.WHEAT && tile !== TILE.RAPE && tile !== TILE.POTATO) continue;
+        // kukurydza na czesci pol ziemniakow, na reszcie zostaje sama faktura
+        const corn = tile === TILE.POTATO;
+        if (corn && (lane % 2 !== 0 || hash2(Math.floor(s / 64), side * 3 + Math.floor(off / 30)) > 0.6)) continue;
+        if (rand() > density || !free(s, l)) continue;
+        const ss = s + (rand() - 0.5) * 0.4;
+        const ll = l + (rand() - 0.5) * 0.3;
+        if (tile === TILE.WHEAT) put("wheat", ss, ll, 1.5 + rand() * 0.4, 0.65);
+        else if (corn) put("corn", ss, ll, 0.95 + rand() * 0.3);
+        else put("rape", ss, ll, 1.5 + rand() * 0.4, 0.8);
+      }
+    }
+  }
+
+  // krzaki, kamienie i pniaki rozrzucone po lakach
+  for (let i = 0; i < Math.round(46 * density); i++) {
+    const s = from + rand() * (s1 - from);
+    const side = rand() < 0.5 ? -1 : 1;
+    const l = side * (track.halfWidthAt(s) + 5 + rand() * 40);
+    if (s >= s1 || urbanWeight(track, s) > 0.3 || (s < PLOTS_END + 12 && Math.abs(l) < 30)) continue;
+    if (!GRASSY.has(fieldTile(track, s, l)) || !free(s, l)) continue;
+    const roll = rand();
+    if (roll < 0.55) {
+      // kepa krzakow zamiast pojedynczej kulki
+      const n = 1 + Math.floor(rand() * 3);
+      for (let k = 0; k < n; k++) put(roll < 0.25 ? "bush_a" : "bush_b", s + (rand() - 0.5) * 2.5, l + side * rand() * 2, 0.7 + rand() * 0.9);
+    } else if (roll < 0.62) put("bush_c", s, l, 0.8 + rand() * 0.5);
+    else if (roll < 0.78) put(rand() < 0.5 ? "rock_a" : "rock_b", s, l, 0.5 + rand());
+    else if (roll < 0.84) put("stump", s, l, 0.9 + rand() * 0.5);
+    else put("tallgrass", s, l, 1 + rand() * 0.6);
+  }
+
+  // linia drzew na horyzoncie
+  for (const side of [-1, 1]) {
+    for (let s = from; s < s1; s += 7) {
+      if (urbanWeight(track, s) > 0.2 || Math.abs(s - sea.s) < sea.halfLength + 60) continue;
+      if (forestWeight(s, side) <= 0.4 && hash2(Math.floor(s / 90), side + 13) >= 0.45) continue;
+      const conifer = hash2(Math.floor(s / 160), side + 29) < 0.45;
+      for (let i = 0; i < 2; i++) {
+        const ss = s + rand() * 7;
+        const l = side * (42 + i * 8 + rand() * 7);
+        if (ss >= s1 || !free(ss, l) || fieldTile(track, ss, l) === TILE.SAND) continue;
+        const roll = rand();
+        const m = conifer ? (roll < 0.6 ? "spruce_a" : roll < 0.85 ? "pine_a" : "birch_a") : roll < 0.65 ? "oak_a" : roll < 0.85 ? "birch_a" : "spruce_a";
+        put(m, ss, l, 0.9 + rand() * 0.5);
+      }
+    }
+  }
+  return out;
 }
