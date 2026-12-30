@@ -12,7 +12,7 @@ Realistyczna fizyka daje jazdę 1:1 trwającą od 57 minut (pierwszy rower) do 5
 - Zakręty: fale krzywizny 600/250 m, minimalny promień > 60 m (test), a teren renderuje się do ±60 m od osi, więc siatka się nie zagina.
 - Nawierzchnie co 120 m, działki (ziemia, bez przeszkód) przez pierwsze 100 m. Przeszkody co 60 m: 1 / 1-2 / 2-3 (asfalt / szuter / ziemia), czyli jedna co kilka-kilkanaście sekund.
 - Siła jeźdźca: `STAMINA_SCALE = 4` (pełne pedałowanie bez silnika ok. 90 s, odpoczynek ok. 22 s).
-- Koniec jazdy: bateria 0 = koniec od razu (`battery:empty`), albo bez wspomagania (assist 0) siła < 0,3 i rower stoi 3 s.
+- Koniec jazdy: bateria 0 = koniec od razu (`battery:empty`), albo bez wspomagania (assist 0) opadnięcie z sił, albo postój 8 s gry, ale dopiero po ruszeniu (na starcie można spokojnie ustawiać wspomaganie).
 - Bot (asysta 2) w skali świata: start ok. 5,9 km gry w 1,4 min jazdy, tier 3 ok. 121 km gry w 14,6 min jazdy. Test pilnuje widełek i czasu.
 
 ## Pętla

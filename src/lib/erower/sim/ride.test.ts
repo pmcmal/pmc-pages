@@ -134,6 +134,19 @@ describe("ride", () => {
     expect(st.finished).toBe(true);
     expect(st.energyWh).toBe(hillCtx.stats.energyWh);
   });
+  it("stanie na starcie (np. ustawianie wspomagania) nie konczy jazdy", () => {
+    const ctx = ctxOf(T1, flat);
+    const st = createRide(ctx);
+    for (let i = 0; i < 400; i++) stepRide(st, inp({ pedal: 0, assist: (i % 6) as 0 }), 0.25, ctx); // 100 s stania
+    expect(st.finished).toBe(false);
+  });
+  it("po ruszeniu dluzszy postoj konczy jazde", () => {
+    const ctx = ctxOf(T1, flat);
+    const st = run(ctx, inp({ assist: 3 }), 10);
+    expect(st.speed).toBeGreaterThan(2);
+    for (let i = 0; i < 400 && !st.finished; i++) stepRide(st, inp({ pedal: 0, brake: 1 }), 0.25, ctx);
+    expect(st.finished).toBe(true);
+  });
   it("na samych nogach (wspomaganie 0) sily spadaja w skali mapy: kilkanascie-kilkadziesiat sekund", () => {
     const ctx = ctxOf(T1, flat);
     const st = run(ctx, inp({ assist: 0 }), 10);

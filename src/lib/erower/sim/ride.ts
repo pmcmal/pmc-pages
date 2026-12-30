@@ -21,7 +21,9 @@ const STAMINA_DRAIN_S = 360 / STAMINA_SCALE;
  * startowym rowerem nad morze bez kupowania czesci). */
 const STAMINA_REST_S = (STAMINA_DRAIN_S * 3) / 1;
 /** Rower stoi (< 0.5 m/s) przez tyle sekund = koniec jazdy, przy kazdym wspomaganiu. */
-const IDLE_END_S = 4;
+const IDLE_END_S = 8;
+/** Rower "ruszyl" (powyzej tej predkosci [m/s]); dopiero potem postoj moze zakonczyc jazde. */
+const MOVED_SPEED = 1.5;
 const EXHAUSTED_BELOW = 0.05;
 const EXHAUSTED_UNTIL = 0.15;
 const WALL_DISTANCE = 6;
@@ -194,7 +196,9 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
   // zmeczony jezdziec tylko slabiej pedaluje, a dalej ciagnie silnik - limitem jest bateria.
   // Do tego rower stojacy IDLE_END_S (np. gracz przestal jechac) tez konczy jazde.
   if (legsOnly && it.exhausted) state.finished = true;
-  if (state.speed < 0.5 && state.time > IDLE_END_S) it.idleTime += dt;
+  // Liczy sie dopiero po ruszeniu: na starcie gracz ustawia wspomaganie i rozglada sie,
+  // a dawniej po 4 s stania (przy x10 po 0,4 s!) jazda konczyla sie, zanim sie zaczela.
+  if (state.speed < 0.5 && it.maxSpeed > MOVED_SPEED) it.idleTime += dt;
   else it.idleTime = 0;
   if (it.idleTime >= IDLE_END_S) state.finished = true;
 

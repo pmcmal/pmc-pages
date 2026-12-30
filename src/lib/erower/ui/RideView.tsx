@@ -198,6 +198,7 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
     let lastHud = 0;
     let done = false;
     let input = controller.read();
+    const simInput = { ...input };
 
     const finish = () => {
       if (done) return;
@@ -268,13 +269,20 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
       if (pausedRef.current || done) return;
 
       // Przyspieszenie: wiecej krokow tym samym STEP, wiec fizyka i wynik sa jak w x1.
-      const scale = timeScaleRef.current;
+      // Gdy rower prawie stoi (start, postoj), dziala x1: ruszanie i zatrzymanie w x10 byly nieczytelne.
+      const scale = state.speed < 1.5 ? 1 : timeScaleRef.current;
       acc += frameDt * scale;
       const maxSteps = MAX_STEPS * scale;
       let steps = 0;
       while (acc >= STEP && steps < maxSteps) {
         input = controller.read();
-        stepRide(state, input, STEP, ctx);
+        // Skret na krok dzielimy przez przyspieszenie: rower przesuwa sie w bok tak samo
+        // szybko (w realnym czasie) jak w x1, inaczej w x10 suwak byl 10x za czuly.
+        simInput.steer = input.steer / scale;
+        simInput.pedal = input.pedal;
+        simInput.brake = input.brake;
+        simInput.assist = input.assist;
+        stepRide(state, simInput, STEP, ctx);
         for (const ev of state.events) handleEvent(ev);
         acc -= STEP;
         steps++;
