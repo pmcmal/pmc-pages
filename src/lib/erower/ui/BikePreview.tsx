@@ -223,11 +223,9 @@ const BikePreview = ({ build, className }: BikePreviewProps) => {
     if (!ctx) return;
     let model: BikeModel | null = null;
     try {
-      model = createBikeModel(build);
-      // postac jezdzca ukrywamy: w garazu liczy sie rower (nazwy wezlow z rider.ts).
-      // Twardy cien z modelu (MeshBasic) tez znika: mamy wlasny, miekki.
+      // w garazu liczy sie sam rower; twardy cien z modelu (MeshBasic) znika, bo mamy wlasny, miekki
+      model = createBikeModel(build, { rider: false });
       model.group.traverse((o) => {
-        if (/^(torso|head|thigh|shin|upper|fore)/i.test(o.name)) o.visible = false;
         if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial) o.visible = false;
       });
       ctx.pivot.add(model.group);

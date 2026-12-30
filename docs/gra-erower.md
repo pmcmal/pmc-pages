@@ -66,6 +66,12 @@ Jazda ma się zmieniać co kilkanaście-kilkadziesiąt sekund. Zdarzenia są **d
 - `RideState` ma pola opcjonalne `wind`, `rain`, `dog`, `tractor`, `regenWh`; `RideSummary` ma `regenWh`, `dogsEscaped`, `dogsCaught`, `tractorHits`. Obiekty psa i traktora powstają raz w `createRide` (pętla klatki bez alokacji).
 - **Balans**: bot (trasa 1990, jazda 0) mieści się w widełkach bez zmiany testów. Za traktorem silnik pracuje 10%, bo rower i tak jedzie wolno (inaczej zejście poniżej limitu wspomagania 25 km/h zjadało kilka procent baterii na traktor).
 - **Dev**: `?ev=rain|wind|wind-tail|dog|tractor` z `?start=<m>` wymusza zdarzenie (tylko DEV).
+## Modele postaci i rower (render/)
+- Rowerzysta i pies to gotowe modele CC0 (Quaternius) z `public/erower/models/characters/` (źródła w `CREDITS.md`), ładowane przez `render/assets.ts`. Bez modelu (testy w node, brak sieci) rysują się stare postacie z brył.
+- `rider-skin.ts` ustawia kości w kodzie (stopy na pedałach, dłonie na chwytach, pochylenie, głowa), bez animacji z pliku. Czapka jest doczepiona do kości głowy.
+- `dog.ts`: animacje `Idle` (czeka, odpuścił), `Gallop` (goni), `Attack` (złapał).
+- Rower zostaje proceduralny (`bike-build.ts`), bo wygląd zależy od zamontowanych części. Podgląd w garażu: `createBikeModel(build, { rider: false })`.
+
 ## Paczki i dostawy (track-pickups.ts, sim/ride.ts, render/pickups.ts)
 Jazda ma cel poza dystansem: monety do zebrania i paczki do rozwiezienia. Dane są czyste i deterministyczne z ziarna trasy (jak przeszkody): `track.coinsBetween / parcelsBetween / deliveriesBetween(s0, s1)`, id stabilne (numer komórki), testy w `track-pickups.test.ts`.
 - **Monety**: grupa 3-6 sztuk co 4 m w jednej linii, komórka 130 m świata (grupa co ok. 110-190 m, ok. 12% komórek puste). Przesunięcie boczne losowane z `{-0.62, -0.32, 0, 0.32, 0.62}` × najwęższa połowa jezdni na długości grupy, więc ok. 1/5 grup leży na środku, reszta wymaga skrętu. Moneta pod przeszkodą jest pomijana. Zbiera się przy przejeździe (`|lateral − moneta| < 0.95`), wartość 2 zł, zdarzenie `coin`. Nic nie spowalnia roweru.

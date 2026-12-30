@@ -53,7 +53,7 @@ describe("createBikeModel", () => {
       const model = createBikeModel(build);
       model.update(state(), input, 1 / 60);
       expect(model.info!.triangles).toBeGreaterThan(500);
-      expect(model.info!.triangles).toBeLessThan(7500);
+      expect(model.info!.triangles).toBeLessThan(20000);
       expect(model.info!.drawCalls).toBeLessThan(30);
       model.dispose();
     }

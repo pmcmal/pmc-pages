@@ -8,85 +8,11 @@ import type { Track } from "../track";
 import type { RideState } from "../types";
 import { Mesher } from "./bike-mesh";
 import { groundHeight, worldPos } from "./placement";
+import { createDogModel } from "./dog";
 
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 // ------------------------------------------------------------------ pies
-
-const DOG_SCALE = 1.7;
-
-interface DogModel {
-  group: THREE.Group;
-  body: THREE.Mesh;
-  legsF: THREE.Mesh;
-  legsB: THREE.Mesh;
-  tail: THREE.Mesh;
-  dispose(): void;
-}
-
-function pivotMesh(m: Mesher, pivot: THREE.Vector3, mat: THREE.Material, geos: THREE.BufferGeometry[]): THREE.Mesh {
-  const g = m.build(pivot);
-  geos.push(g);
-  const mesh = new THREE.Mesh(g, mat);
-  mesh.position.copy(pivot);
-  return mesh;
-}
-
-/** Pies: korpus, glowa, uszy, ogon i dwie pary nog (osobne meshe, zeby machac nimi w biegu). Patrzy w +z. */
-export function createDogModel(): DogModel {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const geos: THREE.BufferGeometry[] = [];
-  const FUR = 0xb0702f;
-  const FUR_DARK = 0x6a3d1a;
-  const BELLY = 0xe9cfa0;
-
-  const body = new Mesher();
-  body.box(0, 0.52, 0, 0.3, 0.3, 0.7, FUR);
-  body.box(0, 0.42, 0.02, 0.26, 0.1, 0.6, BELLY);
-  body.box(0, 0.58, 0.2, 0.31, 0.32, 0.3, FUR); // piers i kark
-  body.box(0, 0.74, 0.42, 0.22, 0.22, 0.26, FUR); // glowa
-  body.box(0, 0.69, 0.6, 0.12, 0.1, 0.16, BELLY); // pysk
-  body.box(0, 0.72, 0.69, 0.06, 0.05, 0.04, 0x1d1a18); // nos
-  body.box(0.1, 0.88, 0.38, 0.07, 0.15, 0.1, FUR_DARK); // uszy
-  body.box(-0.1, 0.88, 0.38, 0.07, 0.15, 0.1, FUR_DARK);
-  body.box(0.06, 0.78, 0.53, 0.035, 0.035, 0.03, 0x111111); // oczy
-  body.box(-0.06, 0.78, 0.53, 0.035, 0.035, 0.03, 0x111111);
-  const bodyMesh = new THREE.Mesh((() => { const g = body.build(); geos.push(g); return g; })(), mat);
-
-  const tail = new Mesher();
-  tail.seg(V3(0, 0, 0), V3(0, 0.26, -0.2), 0.07, 0.07, FUR_DARK);
-  const tailMesh = pivotMesh(tail, V3(0, 0.56, -0.34), mat, geos);
-
-  const front = new Mesher();
-  front.box(0.1, 0.17, 0, 0.09, 0.34, 0.09, FUR);
-  front.box(-0.1, 0.17, 0, 0.09, 0.34, 0.09, FUR);
-  front.box(0.1, 0.03, 0.03, 0.1, 0.06, 0.14, FUR_DARK);
-  front.box(-0.1, 0.03, 0.03, 0.1, 0.06, 0.14, FUR_DARK);
-  const legsF = pivotMesh(front, V3(0, 0.4, 0.24), mat, geos);
-
-  const back = new Mesher();
-  back.box(0.1, 0.17, 0, 0.1, 0.34, 0.11, FUR);
-  back.box(-0.1, 0.17, 0, 0.1, 0.34, 0.11, FUR);
-  back.box(0.1, 0.03, 0.03, 0.1, 0.06, 0.14, FUR_DARK);
-  back.box(-0.1, 0.03, 0.03, 0.1, 0.06, 0.14, FUR_DARK);
-  const legsB = pivotMesh(back, V3(0, 0.4, -0.24), mat, geos);
-
-  const group = new THREE.Group();
-  group.add(bodyMesh, tailMesh, legsF, legsB);
-  group.scale.setScalar(DOG_SCALE);
-  group.visible = false;
-  return {
-    group,
-    body: bodyMesh,
-    legsF,
-    legsB,
-    tail: tailMesh,
-    dispose: () => {
-      for (const g of geos) g.dispose();
-      mat.dispose();
-    },
-  };
-}
 
 // ------------------------------------------------------------------ traktor
 
@@ -301,7 +227,6 @@ export class EventsView {
   readonly group = new THREE.Group();
   private readonly dog = createDogModel();
   private readonly tractor = createTractorModel();
-  private phase = 0;
   private dogPrevLat = 0;
   private dogYaw = 0;
 
@@ -327,7 +252,6 @@ export class EventsView {
     if (d?.active) {
       const p = worldPos(track, d.s, d.lateral);
       const pitch = Math.atan(track.slopeAt(d.s) * HEIGHT_EXAGGERATION);
-      const running = d.mode === 2 || d.mode === 3;
       let yaw = p.heading;
       if (d.mode === 1) {
         // czeka przy drodze i patrzy na droge (tail wag)
@@ -340,14 +264,9 @@ export class EventsView {
         yaw += this.dogYaw;
       }
       this.dogPrevLat = d.lateral;
-      if (running) this.phase += dt * 15;
-      const swing = running ? Math.sin(this.phase) * 0.9 : 0;
-      this.dog.legsF.rotation.x = swing;
-      this.dog.legsB.rotation.x = -swing;
-      this.dog.tail.rotation.y = Math.sin(time * (running ? 18 : 7)) * (running ? 0.5 : 0.7);
-      const bob = running ? Math.abs(Math.sin(this.phase)) * 0.07 : 0;
-      this.dog.group.position.set(p.x, groundHeight(track, d.s, d.lateral) + bob, p.z);
-      this.dog.group.rotation.set(-pitch + (running ? Math.sin(this.phase * 2) * 0.05 : 0), yaw, 0, "YXZ");
+      this.dog.update(d.mode, dt, time);
+      this.dog.group.position.set(p.x, groundHeight(track, d.s, d.lateral), p.z);
+      this.dog.group.rotation.set(-pitch, yaw, 0, "YXZ");
     }
   }
 
