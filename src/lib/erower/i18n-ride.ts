@@ -40,6 +40,9 @@ export const rideI18n = {
           windTail: "w plecy",
           rain: "Deszcz",
           ms: "m/s",
+          earned: "Zarobek z jazdy",
+          pln: "zł",
+          parcels: "Paczki w bagażniku",
         },
         msg: {
           pothole: "Dziura!",
@@ -62,6 +65,9 @@ export const rideI18n = {
           tractorPassed: "Wyprzedzony!",
           tractorOff: "Traktor skręcił w pole",
           regen: "+{{wh}} Wh ze zjazdu",
+          parcel: "Paczka {{n}}/{{max}}! Zatrzymaj się w zielonym kole",
+          delivery: "+{{amount}} zł dostawa!",
+          deliveryFull: "Bagażnik pełny",
         },
         pause: {
           title: "Pauza",
@@ -133,6 +139,9 @@ export const rideI18n = {
           windTail: "tailwind",
           rain: "Rain",
           ms: "m/s",
+          earned: "Earned this ride",
+          pln: "PLN",
+          parcels: "Parcels in the trunk",
         },
         msg: {
           pothole: "Pothole!",
@@ -155,6 +164,9 @@ export const rideI18n = {
           tractorPassed: "Overtaken!",
           tractorOff: "The tractor turned into a field",
           regen: "+{{wh}} Wh from the descent",
+          parcel: "Parcel {{n}}/{{max}}! Stop inside the green circle",
+          delivery: "+{{amount}} PLN delivery!",
+          deliveryFull: "Trunk full",
         },
         pause: {
           title: "Paused",

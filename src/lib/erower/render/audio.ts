@@ -243,7 +243,11 @@ export class RideAudio {
     else if (name === "tractor:start") this.noiseBurst(0.9, 160, 0.2, "lowpass");
     else if (name === "wind:head" || name === "wind:tail") this.whoosh(name === "wind:head" ? 1 : 0.6);
     else if (name === "rain:start") this.noiseBurst(1.2, 400, 0.18, "lowpass");
-    else if (name === "regen") this.chime();
+    else if (name === "regen") this.chime([660, 990], 0.09, "sine");
+    else if (name === "coin") this.coinBlip();
+    else if (name === "parcel") this.chime([523, 659], 0.09, "triangle");
+    else if (name === "delivery") this.chime([523, 659, 784, 1047], 0.11, "triangle");
+    else if (name === "deliveryFull") this.beep(2, 440);
   }
 
   /** Szczekniecie: krotki ton w dol przez pasmowy (formant) plus szum; kilka pod rzad. */
@@ -291,21 +295,38 @@ export class RideAudio {
     src.stop(t + 1.8);
   }
 
-  /** Dwa wznoszace tony: "+Wh" z odzysku. */
-  private chime() {
+  /** Krotkie "bling" monety: dwa szybkie tony w gore (kwadrat, cichy, zeby nie meczyl przy seriach). */
+  private coinBlip() {
     const ctx = this.ctx!;
-    [660, 990].forEach((freq, i) => {
-      const t = ctx.currentTime + i * 0.09;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(988, t);
+    osc.frequency.setValueAtTime(1319, t + 0.06);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.07, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    osc.connect(g).connect(this.master!);
+    osc.start(t);
+    osc.stop(t + 0.22);
+  }
+
+  /** Jingle: kolejne tony arpeggio co `step` s (odbior paczki, dostawa). */
+  private chime(freqs: number[], step: number, type: OscillatorType) {
+    const ctx = this.ctx!;
+    freqs.forEach((f, i) => {
+      const t = ctx.currentTime + i * step;
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
+      osc.type = type;
+      osc.frequency.value = f;
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.1, t + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      g.gain.exponentialRampToValueAtTime(0.16, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + step * 2.6);
       osc.connect(g).connect(this.master!);
       osc.start(t);
-      osc.stop(t + 0.25);
+      osc.stop(t + step * 2.7);
     });
   }
 

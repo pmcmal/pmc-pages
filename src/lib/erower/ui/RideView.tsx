@@ -5,14 +5,15 @@
 // komunikat, zmiana jakosci.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUp, BatteryFull, CloudRain, FastForward, Flag, Minus, Pause, Plus, Volume2, VolumeX, Wind, Zap } from "lucide-react";
+import { ArrowUp, BatteryFull, CloudRain, Coins, FastForward, Flag, Minus, Package, Pause, Plus, Volume2, VolumeX, Wind, Zap } from "lucide-react";
 import { RideInputController } from "../input";
 import { RideAudio, loadSoundEnabled, storeSoundEnabled } from "../render/audio";
 import type { QualityLevel } from "../render/quality";
 import { RideScene } from "../render/scene";
 import { toGameKm, toGameMeters } from "../scale";
 import { forcedEvents } from "../route-events";
-import { createRide, stepRide, summarize } from "../sim/ride";
+import { createRide, getPickupProgress, stepRide, summarize } from "../sim/ride";
+import { CARRY_LIMIT, DELIVERY_VALUE } from "../track-pickups";
 import type { Track } from "../track";
 import { loadTimeScale, nextTimeScale, storeTimeScale, type TimeScale } from "../time-scale";
 import type { BikeBuild, BikeStats, RideContext, RideState, RideSummary } from "../types";
@@ -58,6 +59,8 @@ interface HudEls {
   windArrow?: HTMLElement | null;
   windVal?: HTMLElement | null;
   rainBox?: HTMLElement | null;
+  money?: HTMLElement | null;
+  parcels?: HTMLElement | null;
 }
 
 // Dystans z toru jest w metrach swiata; gracz widzi jednostki gry (scale.ts).
@@ -252,6 +255,9 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
       } else if (ev === "tractor:passed") pushMessage(tt("erower.ride.msg.tractorPassed"));
       else if (ev === "tractor:off") pushMessage(tt("erower.ride.msg.tractorOff"));
       else if (ev === "regen") pushMessage(tt("erower.ride.msg.regen", { wh: (state.regenWh ?? 0).toFixed(1) }));
+      else if (ev === "parcel") pushMessage(tt("erower.ride.msg.parcel", { n: getPickupProgress(state)?.carried ?? 1, max: CARRY_LIMIT }));
+      else if (ev === "delivery") pushMessage(tt("erower.ride.msg.delivery", { amount: DELIVERY_VALUE }));
+      else if (ev === "deliveryFull") pushMessage(tt("erower.ride.msg.deliveryFull"));
       else if (ev.startsWith("checkpoint:")) {
         const id = ev.slice("checkpoint:".length);
         const cp = tr.checkpoints.find((c) => c.id === id);
@@ -298,6 +304,11 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
           const p = next ? (state.s - from) / Math.max(1, next.s - from) : 1;
           h.nextBar.style.width = `${Math.max(0, Math.min(1, p)) * 100}%`;
         }
+      }
+      const pk = getPickupProgress(state);
+      if (pk) {
+        if (h.money) h.money.textContent = String(pk.bonusMoney);
+        if (h.parcels) h.parcels.textContent = `${pk.carried}/${CARRY_LIMIT}`;
       }
     };
     updateHud();
@@ -533,6 +544,22 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
             <Pause className="h-5 w-5" aria-hidden />
           </button>
         </div>
+      </div>
+
+      {/* Znajdzki: zarobek z monet i dostaw oraz paczki w bagazniku (pod kartą baterii; wartości pisze updateHud) */}
+      <div
+        className={`${card} pointer-events-none absolute left-2 flex items-center gap-3 px-3 py-1.5 text-sm font-black tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,.6)]`}
+        style={{ top: "calc(max(0.5rem, env(safe-area-inset-top)) + 5.6rem)", marginLeft: "env(safe-area-inset-left)" }}
+      >
+        <span className="flex items-center gap-1" aria-label={t("erower.ride.hud.earned")}>
+          <Coins className="h-4 w-4 text-amber-300" aria-hidden />
+          <span ref={setRef("money")}>0</span>
+          <span className="text-[11px] font-semibold opacity-80">{t("erower.ride.hud.pln")}</span>
+        </span>
+        <span className="flex items-center gap-1" aria-label={t("erower.ride.hud.parcels")}>
+          <Package className="h-4 w-4 text-orange-300" aria-hidden />
+          <span ref={setRef("parcels")}>0/{CARRY_LIMIT}</span>
+        </span>
       </div>
 
       {/* Wspomaganie: kropki 0-5. Na dotyku z przyciskami -/+ po bokach, nad pedalem;

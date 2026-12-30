@@ -206,3 +206,58 @@ describe("ride", () => {
     expect(Number.isFinite(st.speed)).toBe(true);
   });
 });
+
+describe("znajdzki w jezdzie", () => {
+  const coin = (id: number, s: number, lateral: number) => ({ id, s, lateral });
+  const withPickups = (p: Partial<typeof flat>) => ({ ...flat, coinsBetween: () => [], parcelsBetween: () => [], deliveriesBetween: () => [], ...p });
+
+  it("moneta na torze daje 2 zl i zdarzenie, obok toru nic; nie spowalnia", () => {
+    const hit = withPickups({ coinsBetween: () => [coin(1, 30, 0), coin(2, 40, 2.5)] });
+    const ctx = ctxOf(T1, hit);
+    const st = createRide(ctx);
+    const events: string[] = [];
+    for (let i = 0; i < 400 && st.s < 60; i++) {
+      stepRide(st, inp(), 0.1, ctx);
+      events.push(...st.events);
+    }
+    expect(events.filter((e) => e === "coin")).toHaveLength(1);
+    expect(summarize(st, ctx).coins).toBe(1);
+    expect(summarize(st, ctx).bonusMoney).toBe(2);
+    const ref = ctxOf(T1, withPickups({}));
+    const st2 = run(ref, inp(), st.time);
+    expect(st.s).toBeCloseTo(st2.s, 6);
+  });
+
+  it("dostawa wymaga paczki i postoju w pierscieniu; limit bagaznika 3", () => {
+    const parcels = [0, 1, 2, 3].map((i) => ({ id: i, s: 20 + i * 5, lateral: 0 }));
+    const ring = { id: 0, s: 120, lateral: 0, radius: 2.3, side: 1 as const };
+    // bez paczki: przejazd i postoj w pierscieniu nic nie daje
+    const empty = ctxOf(T1, withPickups({ deliveriesBetween: () => [ring] }));
+    const e = run(empty, inp(), 40);
+    expect(e.s).toBeGreaterThan(30);
+    const ctx = ctxOf(T1, withPickups({ parcelsBetween: () => parcels, deliveriesBetween: () => [ring] }));
+    const st = createRide(ctx);
+    const events: string[] = [];
+    const step = (input: RideInput) => { stepRide(st, input, 0.05, ctx); events.push(...st.events); };
+    for (let i = 0; i < 4000 && st.s < 60; i++) step(inp());
+    expect(events.filter((x) => x === "parcel")).toHaveLength(3);
+    expect(events).toContain("deliveryFull");
+    // przejazd przez pierscien bez zatrzymania nie dostarcza
+    for (let i = 0; i < 4000 && st.s < 130; i++) step(inp());
+    expect(events).not.toContain("delivery");
+    // wjazd w pierscien i hamowanie: dostawa po ok. 0,7 s postoju
+    const st2 = createRide(ctx);
+    const ev2: string[] = [];
+    for (let i = 0; i < 4000 && st2.s < 60; i++) { stepRide(st2, inp(), 0.05, ctx); ev2.push(...st2.events); }
+    for (let i = 0; i < 6000 && !ev2.includes("delivery") && !st2.finished; i++) {
+      // hamuj tak, by stanac przy srodku pierscienia (s = 120): droga hamowania v^2 / (2 * 5)
+      const brake = st2.s + (st2.speed * st2.speed) / 10 >= 120;
+      stepRide(st2, inp({ pedal: brake ? 0 : 1, brake: brake ? 1 : 0 }), 0.05, ctx);
+      ev2.push(...st2.events);
+    }
+    expect(ev2).toContain("delivery");
+    const sum = summarize(st2, ctx);
+    expect(sum.parcelsDelivered).toBe(1);
+    expect(sum.bonusMoney).toBe(30);
+  });
+});
