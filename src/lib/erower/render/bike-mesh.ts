@@ -4,6 +4,7 @@
 // kilkanascie meshy, a nie kilkaset.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
@@ -64,6 +65,31 @@ export class Mesher {
     tmpQ.setFromUnitVectors(Y, tmpD.normalize());
     const mid = a.clone().add(b).multiplyScalar(0.5);
     this.add(new THREE.CylinderGeometry(d2 / 2, d / 2, 1, sides, 1), color, tmpM.compose(mid, tmpQ, tmpS.set(1, Math.max(l, 1e-3), 1)).clone());
+  }
+
+  /** Pudelko z zaokraglonymi krawedziami (promien r). */
+  rbox(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, color: number, r = 0.012) {
+    this.add(new RoundedBoxGeometry(sx, sy, sz, 1, Math.min(r, sx / 2, sy / 2, sz / 2)), color, new THREE.Matrix4().makeTranslation(cx, cy, cz));
+  }
+
+  /** Zaokraglone pudelko z osia z wzdluz a->b, szerokosc w x, grubosc w y. */
+  rseg(a: THREE.Vector3, b: THREE.Vector3, w: number, t: number, color: number, r = 0.012) {
+    tmpD.copy(b).sub(a);
+    const l = Math.max(tmpD.length(), 1e-3);
+    tmpQ.setFromUnitVectors(Z, tmpD.normalize());
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    this.add(new RoundedBoxGeometry(w, t, l, 1, Math.min(r, w / 2, t / 2, l / 2)), color, tmpM.compose(mid, tmpQ, tmpS.set(1, 1, 1)).clone());
+  }
+
+  /** Kulka: zakrywa zlacza rur i konce chwytow. */
+  ball(c: THREE.Vector3, radius: number, color: number, seg = 7) {
+    this.add(new THREE.SphereGeometry(radius, seg, Math.max(5, seg - 2)), color, new THREE.Matrix4().makeTranslation(c.x, c.y, c.z));
+  }
+
+  /** Gladko wygieta rurka przez punkty (kierownica, przewody, lancuch). */
+  curve(points: THREE.Vector3[], radius: number, color: number, segments = 16, sides = 8, closed = false) {
+    const path = new THREE.CatmullRomCurve3(points, closed, "centripetal");
+    this.add(new THREE.TubeGeometry(path, segments, radius, sides, closed), color);
   }
 
   /** Walec o osi x (os kola / suportu), srodek (cx,cy,cz). */
