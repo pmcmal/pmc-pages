@@ -1,13 +1,18 @@
-// Tekstury rysowane w kodzie (bez plikow): jeden atlas 512x512 z kafelkami 32x32
-// (ostre piksele jak w PS1) oraz tablice z napisami. Atlas = jeden material i jeden
+// Tekstury rysowane w kodzie (bez plikow): jeden atlas z kafelkami rysowanymi w 32x32,
+// potem gladko powiekszonymi 2x (1024x1024, filtr liniowy + mipmapy) oraz tablice z napisami.
+// Szum jest slaby i miekki - ma dawac delikatna faktura, nie widoczne "pikselki". Atlas = jeden material i jeden
 // draw call na caly kawalek swiata, a kazdy kafelek ma "charakter" (cegla, eternit,
 // bruzdy pola, lata na asfalcie...). Kafelki z alfa (siatka, sztachety, trzciny)
 // sa wycinane przez alphaTest.
 import * as THREE from "three";
 
-export const ATLAS_SIZE = 512;
+/** Rozmiar atlasu w pikselach tekstury (po powiekszeniu 2x z rysunku 512x512). */
+export const ATLAS_SIZE = 1024;
 export const ATLAS_CELLS = 16;
 const CELL = 32;
+/** Rozmiar rysunku kafelkow przed powiekszeniem. */
+const DRAW_SIZE = 512;
+const UP = ATLAS_SIZE / DRAW_SIZE;
 
 /** Numery kafelkow (wiersz*16 + kolumna). */
 export const TILE = {
@@ -72,6 +77,8 @@ const shade = (c: Color, f: number): Color =>
 interface Pen {
   set(x: number, y: number, c: Color, a?: number): void;
   rect(x: number, y: number, w: number, h: number, c: Color, a?: number): void;
+  /** Jak rect, ale miesza z tym, co juz narysowane (a = krycie 0..255), zamiast ustawiac alfe. */
+  blend(x: number, y: number, w: number, h: number, c: Color, a: number): void;
   fill(c: Color): void;
   noise(amount: number): void;
   speck(c: Color, n: number, size?: number): void;
@@ -83,9 +90,9 @@ interface Pen {
 
 function paintAtlas(): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = ATLAS_SIZE;
+  canvas.width = canvas.height = DRAW_SIZE;
   const ctx = canvas.getContext("2d")!;
-  const img = ctx.createImageData(ATLAS_SIZE, ATLAS_SIZE);
+  const img = ctx.createImageData(DRAW_SIZE, DRAW_SIZE);
   const data = img.data;
   let seed = 987654321;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -96,7 +103,7 @@ function paintAtlas(): HTMLCanvasElement {
     const put = (x: number, y: number, c: Color, a = 255) => {
       x = ((x % CELL) + CELL) % CELL;
       y = ((y % CELL) + CELL) % CELL;
-      const k = ((oy + y) * ATLAS_SIZE + ox + x) * 4;
+      const k = ((oy + y) * DRAW_SIZE + ox + x) * 4;
       data[k] = r8(c);
       data[k + 1] = g8(c);
       data[k + 2] = b8(c);
@@ -107,11 +114,29 @@ function paintAtlas(): HTMLCanvasElement {
       rect: (x, y, w, h, c, a = 255) => {
         for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) put(x + i, y + j, c, a);
       },
+      blend: (x, y, w, h, c, a) => {
+        for (let j = 0; j < h; j++) {
+          for (let i = 0; i < w; i++) {
+            const xx = (((x + i) % CELL) + CELL) % CELL;
+            const yy = (((y + j) % CELL) + CELL) % CELL;
+            const k = ((oy + yy) * DRAW_SIZE + ox + xx) * 4;
+            if (data[k + 3] === 0) {
+              put(xx, yy, c);
+              continue;
+            }
+            const t = a / 255;
+            data[k] = data[k] + (r8(c) - data[k]) * t;
+            data[k + 1] = data[k + 1] + (g8(c) - data[k + 1]) * t;
+            data[k + 2] = data[k + 2] + (b8(c) - data[k + 2]) * t;
+          }
+        }
+      },
       fill: (c) => pen.rect(0, 0, CELL, CELL, c),
-      noise: (amount) => {
+      noise: (amount0) => {
+        const amount = amount0 * 0.4; // slaby szum: faktura bez ziarnistosci
         for (let y = 0; y < CELL; y++) {
           for (let x = 0; x < CELL; x++) {
-            const k = ((oy + y) * ATLAS_SIZE + ox + x) * 4;
+            const k = ((oy + y) * DRAW_SIZE + ox + x) * 4;
             const f = 1 + (rnd() - 0.5) * amount;
             data[k] = Math.min(255, data[k] * f);
             data[k + 1] = Math.min(255, data[k + 1] * f);
@@ -120,7 +145,7 @@ function paintAtlas(): HTMLCanvasElement {
         }
       },
       speck: (c, n, size = 1) => {
-        for (let i = 0; i < n; i++) pen.rect(Math.floor(rnd() * CELL), Math.floor(rnd() * CELL), size, size, c);
+        for (let i = 0; i < Math.ceil(n * 0.45); i++) pen.blend(Math.floor(rnd() * CELL), Math.floor(rnd() * CELL), size, size, c, 150);
       },
       line: (x0, y0, x1, y1, c) => {
         const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
@@ -144,55 +169,40 @@ function paintAtlas(): HTMLCanvasElement {
       y += p.rnd() < 0.7 ? 1 : 0;
     }
   };
-  tile(T.ASPHALT_A, (p) => {
-    p.fill(0x6b6865);
-    p.noise(0.16);
-    p.speck(0x86837e, 26);
-    p.speck(0x55524f, 22);
-    p.rect(8, 12, 9, 10, 0x605d5a); // lata
-    p.rect(8, 12, 9, 1, 0x4b4845);
-    p.rect(8, 21, 9, 1, 0x4b4845);
-    crack(p, 0x43403d);
-    crack(p, 0x43403d);
-    p.rect(1, 0, 1, 32, 0xcfcbb8); // linia krawedzi (wzdluz jazdy)
-    p.rect(30, 0, 1, 32, 0xcfcbb8);
-  });
-  tile(T.ASPHALT_B, (p) => {
-    p.fill(0x6f6c68);
-    p.noise(0.14);
-    p.rect(8, 0, 4, 32, 0x63605c); // koleiny
-    p.rect(20, 0, 4, 32, 0x63605c);
-    p.speck(0x8a8782, 24);
-    p.speck(0x57544f, 20);
-    p.rect(14, 2, 12, 7, 0x5d5a56); // latka
-    p.rect(14, 2, 12, 1, 0x4a4744);
-    p.rect(14, 8, 12, 1, 0x4a4744);
-    crack(p, 0x43403d);
-    p.rect(1, 0, 1, 32, 0xcfcbb8);
-    p.rect(30, 0, 1, 32, 0xcfcbb8);
-  });
+  // Asfalt: czysta, ciemna nawierzchnia z delikatnymi koleinami, jasne linie krawedzi
+  // i slaba przerywana linia srodkowa (kafelek obejmuje cala szerokosc jezdni).
+  const asphalt = (p: Pen, base: number, rut: number) => {
+    p.fill(base);
+    p.blend(7, 0, 6, 32, rut, 120);
+    p.blend(19, 0, 6, 32, rut, 120);
+    p.noise(0.1);
+    p.blend(2, 0, 2, 32, 0xe6e2d2, 215);
+    p.blend(28, 0, 2, 32, 0xe6e2d2, 215);
+    p.blend(15, 2, 2, 12, 0xcfcab8, 110);
+    p.blend(15, 18, 2, 12, 0xcfcab8, 110);
+  };
+  tile(T.ASPHALT_A, (p) => asphalt(p, 0x5b5d63, 0x52545a));
+  tile(T.ASPHALT_B, (p) => asphalt(p, 0x606268, 0x56585e));
+  // Szuter i ziemia: gladko podbarwione powierzchnie z jasnym srodkiem i ciemniejszymi koleinami.
   tile(T.GRAVEL, (p) => {
-    p.fill(0xa09678);
-    p.noise(0.2);
-    p.rect(8, 0, 5, 32, 0x8f8568); // koleiny
-    p.rect(19, 0, 5, 32, 0x8f8568);
-    p.speck(0xc4baa0, 40);
-    p.speck(0x6a6250, 30);
-    p.speck(0xd8d0b8, 10, 2);
-    p.rect(0, 0, 2, 32, 0x7a7058); // brzeg
-    p.rect(30, 0, 2, 32, 0x7a7058);
+    p.fill(0xb8aa86);
+    p.blend(7, 0, 6, 32, 0xa89a78, 140);
+    p.blend(19, 0, 6, 32, 0xa89a78, 140);
+    p.noise(0.14);
+    p.speck(0xd2c6a4, 18);
+    p.blend(0, 0, 2, 32, 0x9a8e6c, 110);
+    p.blend(30, 0, 2, 32, 0x9a8e6c, 110);
   });
   tile(T.DIRT, (p) => {
-    p.fill(0x7e5c3a);
-    p.noise(0.22);
-    p.rect(7, 0, 5, 32, 0x624528);
-    p.rect(20, 0, 5, 32, 0x624528);
-    p.speck(0x9a7650, 24);
-    p.speck(0x4a3320, 20);
-    p.rect(9, 20, 3, 2, 0x5d7f96); // kaluza
-    p.rect(21, 6, 3, 2, 0x5d7f96);
-    p.rect(0, 0, 2, 32, 0x5a4a30);
-    p.rect(30, 0, 2, 32, 0x5a4a30);
+    p.fill(0x8c6a46);
+    p.blend(6, 0, 6, 32, 0x7a5a3a, 150);
+    p.blend(20, 0, 6, 32, 0x7a5a3a, 150);
+    p.noise(0.16);
+    p.speck(0xa4825a, 12);
+    p.blend(9, 20, 3, 2, 0x7ba0b8, 130); // kaluza
+    p.blend(21, 6, 3, 2, 0x7ba0b8, 130);
+    p.blend(0, 0, 2, 32, 0x6a4e32, 100);
+    p.blend(30, 0, 2, 32, 0x6a4e32, 100);
   });
   tile(T.SHOULDER, (p) => {
     p.fill(0x8f8566);
@@ -699,7 +709,20 @@ function paintAtlas(): HTMLCanvasElement {
 
   ctx.putImageData(img, 0, 0);
 
-  // ---- napisy: tla i tekst (canvas 2D, bez wygladzania wiekszych form)
+  // Gladkie powiekszenie 2x: miekkie przejscia zamiast ostrych pikseli (filtr dwuliniowy canvasa).
+  const big = document.createElement("canvas");
+  big.width = big.height = ATLAS_SIZE;
+  const bctx = big.getContext("2d")!;
+  bctx.imageSmoothingEnabled = true;
+  bctx.imageSmoothingQuality = "high";
+  bctx.drawImage(canvas, 0, 0, ATLAS_SIZE, ATLAS_SIZE);
+  // napisy rysujemy juz na duzym canvasie (wspolrzedne w jednostkach 512, skala UP): ostry tekst
+  bctx.scale(UP, UP);
+  return paintSigns(big, bctx);
+}
+
+function paintSigns(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D): HTMLCanvasElement {
+  // ---- napisy: tla i tekst
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   SIGN_TEXTS.forEach((sg, k) => {
@@ -723,11 +746,12 @@ function paintAtlas(): HTMLCanvasElement {
   return canvas;
 }
 
-/** Atlas z mipmapami "najblizszy z najblizszego": ostre piksele z bliska, bez migotania z daleka. */
+/** Atlas z filtrem liniowym i mipmapami: gladko z bliska, bez migotania z daleka. */
 export function atlasTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(paintAtlas());
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestMipmapNearestFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.anisotropy = 4; // droga ogladana pod malym katem nie rozmywa sie w dali
   tex.generateMipmaps = true;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; // zawijanie robi shader (fract)
@@ -749,9 +773,10 @@ export interface SignStyle {
   border?: string;
 }
 
-/** Tablica: duzy napis i opcjonalny maly podpis. Proporcje 2:1 (128x64, ostre piksele). */
+/** Tablica: duzy napis i opcjonalny maly podpis. Proporcje 2:1 (128x64). */
 export function signTexture(text: string, sub: string | undefined, style: SignStyle): THREE.CanvasTexture {
-  const { canvas, ctx } = make(128, 64);
+  const { canvas, ctx } = make(256, 128);
+  ctx.scale(2, 2); // rysujemy w jednostkach 128x64, tekstura ma 2x wiecej pikseli (ostry napis)
   ctx.fillStyle = style.border ?? style.fg;
   ctx.fillRect(0, 0, 128, 64);
   ctx.fillStyle = style.bg;
@@ -771,9 +796,9 @@ export function signTexture(text: string, sub: string | undefined, style: SignSt
     ctx.fillText(sub, 64, 49);
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }

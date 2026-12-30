@@ -101,10 +101,13 @@ Odblokowania poziomów (`economy.TIER_UNLOCKS`): sklep → 1, miasteczko → 2, 
 | morze | nad morze (120 km) | koniec gry: napisy końcowe, zostaje tryb swobodny |
 
 ## Jazda 3D (render/)
-- three.js, render do niskiej rozdzielczości (wysokość 240–360 px zależnie od jakości) i skalowanie `nearest`.
-  - Styl PS1: przyciąganie wierzchołków do siatki ekranu w shaderze (`onBeforeCompile`), mgła, mało poligonów, kolory płaskie lub z małymi teksturami z `<canvas>`.
+- three.js, render w pełnej rozdzielczości urządzenia z antyaliasingiem; `devicePixelRatio` ograniczony per poziom jakości (low 1, medium 1.5, high 2, `quality.ts`). Canvas wypełnia hosta (100% x 100%).
+  - Styl: gładki mobilny low-poly (jak Alto's Adventure / Mini Motorways w 3D), bez pikselizacji i ditheringu. Płaskie, nasycone kolory, gładkie gradienty.
+  - Światło: ciepłe słońce (Directional) + półkula nieba/ziemi (Hemisphere), mapowanie tonów Khronos Neutral (nie wyszarza kolorów jak ACES), wyjście sRGB. Bez map cieni (koszt na telefonie): rower ma plamę cienia, bryły cieniuje Lambert.
+  - Niebo (`sky.ts`): kopuła z gładkim gradientem, poświatą słońca i miękkimi chmurami; kolor horyzontu = kolor mgły, więc dal wtapia się w niebo.
+  - Teren ma gładkie normalne (uśrednione w węzłach siatki), jasność kolorów liczona per węzeł; drzewa, skały i budynki zostają fasetkowe (trójkąty bez wspólnych wierzchołków).
 - Świat generowany kawałkami po 200 m wokół gracza (recykling; kawałek -1 to działki za bramą, s < 0, bo kamera na starcie patrzy do tyłu):
-  - tekstury: jeden atlas 512x512 z kafelkami 32x32 rysowany w kodzie (`textures.ts`), filtr najbliższy (ostre piksele), zawijanie kafelka w shaderze; asfalt z łatami, szuter, pola (zboże, orka, rzepak, ziemniaki), cegła, eternit, okna;
+  - tekstury: jeden atlas 1024x1024 rysowany w kodzie (`textures.ts`; kafelki 32x32 powiększone gładko 2x, napisy rysowane od razu w pełnej rozdzielczości), filtr liniowy + mipmapy + anizotropia, zawijanie kafelka w shaderze; szum słaby i miękki; asfalt czysty z kolejami, krawędziami i przerywaną linią środkową, szuter, pola (zboże, orka, rzepak, ziemniaki), cegła, eternit, okna;
   - teren: siatka 4 m x 33 pól (droga, pobocze, rów, pola); kafelek wybiera `layout.ts` (`fieldTile`), w miastach krawężnik i chodnik;
   - plan obiektów (`layout.ts`, czysta logika, ziarno trasy + numer kawałka, testy): nic nie stoi na jezdni, w wodzie ani na innym obiekcie;
   - rysowanie obiektów (`props.ts`) do jednej siatki na kawałek (`MeshBuilder`): działki (altanki, tunele, grządki, pranie...), wieś (domy z ogródkami, stodoły, stogi, traktory, kapliczki, przystanek PKS), miasta (bloki z oknami, sklepy z szyldami, stacja paliw, kościół, billboardy, zebra, znaki), jezioro (pomost, łódka, wędkarz, trzciny), plaża (parawany, parasole, latarnia, żaglówki);
@@ -131,7 +134,7 @@ Odblokowania poziomów (`economy.TIER_UNLOCKS`): sklep → 1, miasteczko → 2, 
   - „łup” na dziurze, plusk w kałuży;
   - piknięcie przy 20% baterii.
   - Wyciszenie w pauzie i przycisk dźwięku.
-- **Jakość**: 3 poziomy (zasięg widzenia, gęstość drzew, rozdzielczość), autodobór po FPS w pierwszych 3 s. `prefers-reduced-motion` wyłącza kołysanie kamery.
+- **Jakość**: 3 poziomy (zasięg widzenia, gęstość drzew, limit devicePixelRatio), autodobór po FPS (poniżej 30 FPS schodzi poziom niżej) w pierwszych 3 s. `prefers-reduced-motion` wyłącza kołysanie kamery.
 
 ## Podział kodu
 - **Kontrakt** (bez zmian bez potrzeby): `types.ts`, `track.ts`.
