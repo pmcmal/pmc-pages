@@ -19,6 +19,19 @@ import { World } from "./world";
  */
 export const LEAN_SIGN = 1;
 
+/** Kamera: odleglosc za rowerem, wysokosc nad ziemia i przesuniecie w prawo [m]. */
+const CAM_BACK = 3.9;
+const CAM_HEIGHT = 2.3;
+const CAM_SIDE = 0.35;
+/** Prezentacja roweru: ile sekund kamera stoi z boku i kiedy konczy przejazd za plecy. */
+const INTRO_HOLD = 1.2;
+const INTRO_END = 3.6;
+
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
 // Zlota godzina: slonce nisko, wiec mgla ma barwe cieplego horyzontu nieba (sky.ts).
 const FOG_COLOR = 0xeed6ae;
 const SUN_DIR = new THREE.Vector3(-0.55, 0.36, 0.75).normalize();
@@ -173,13 +186,21 @@ export class RideScene {
     this.bike.group.rotation.set(-this.pitch, heading, state.lean * LEAN_SIGN, "YXZ");
     this.bike.update(state, input, dt);
 
-    // kamera za rowerem, z opoznieniem
-    const camS = Math.max(0, state.s - 3.7);
-    const cp = worldPos(track, camS, state.lateral * 0.8);
-    const camGround = groundHeight(track, camS, state.lateral * 0.8);
-    const desired = new THREE.Vector3(cp.x, Math.max(cp.y, camGround) + 1.75, cp.z);
+    // kamera za rowerem, z opoznieniem. Wyzej i lekko z prawej (strona napedu): na wysokosci
+    // glowy rowerzysta zaslanial caly rower, a gracz ma widziec czesci, ktore zlozyl.
+    const camL = state.lateral * 0.8 + CAM_SIDE;
+    const desired = this.chasePoint(state.s - CAM_BACK, camL);
     const lp = worldPos(track, state.s + 8, state.lateral * 0.45);
-    const look = new THREE.Vector3(lp.x, groundHeight(track, state.s + 8, state.lateral * 0.45) + 0.9, lp.z);
+    const look = new THREE.Vector3(lp.x, groundHeight(track, state.s + 8, state.lateral * 0.45) + 0.55, lp.z);
+    // Prezentacja roweru na starcie: kamera zaczyna z boku (strona napedu) i przez kilka sekund
+    // przechodzi za plecy. Z tylu rowerzysta zaslania rower, a gracz chce zobaczyc, co zlozyl.
+    const intro = this.reducedMotion ? 1 : smoothstep(INTRO_HOLD, INTRO_END, this.time);
+    if (intro < 1) {
+      const side = worldPos(track, state.s + 0.4, state.lateral + 2.7);
+      const sideY = groundHeight(track, state.s + 0.4, state.lateral + 2.7) + 1.05;
+      desired.lerpVectors(new THREE.Vector3(side.x, Math.max(side.y, sideY), side.z), desired, intro);
+      look.lerpVectors(new THREE.Vector3(p.x, y + 0.75, p.z), look, intro);
+    }
     if (wasFirst || this.camPos.lengthSq() === 0) {
       this.camPos.copy(desired);
       this.camTarget.copy(look);
@@ -231,6 +252,23 @@ export class RideScene {
         this.onQualityChange?.(next);
       }
     }
+  }
+
+  /**
+   * Punkt kamery na trasie z wysokoscia nad ziemia. Przed poczatkiem trasy (s < 0, pierwsze metry
+   * jazdy) przedluzamy ja prosto do tylu: inaczej kamera stawala nad glowa rowerzysty.
+   */
+  private chasePoint(s: number, lateral: number): THREE.Vector3 {
+    const track = this.track;
+    const s0 = Math.max(0, s);
+    const cp = worldPos(track, s0, lateral);
+    const out = new THREE.Vector3(cp.x, Math.max(cp.y, groundHeight(track, s0, lateral)) + CAM_HEIGHT, cp.z);
+    if (s < 0) {
+      const ahead = worldPos(track, 1, lateral);
+      out.x += (cp.x - ahead.x) * -s;
+      out.z += (cp.z - ahead.z) * -s;
+    }
+    return out;
   }
 
   dispose() {
