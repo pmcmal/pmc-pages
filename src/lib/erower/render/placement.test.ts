@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createTrack } from "../track";
-import { CHECKPOINT_CLEARANCE, groundHeight, PLOTS_END, rightVector, urbanWeight, waterDip, WATER_BODIES, worldPos } from "./placement";
+import { CHECKPOINT_CLEARANCE, groundHeight, PLOTS_END, rightVector, urbanWeight, waterDip, waterLevel, WATER_BODIES, worldPos } from "./placement";
 
 const track = createTrack(1990);
 
@@ -59,10 +59,27 @@ describe("groundHeight", () => {
     }
   });
   it("jezioro obniza teren po prawej stronie, nie po lewej", () => {
-    expect(waterDip(1250, 40)).toBeGreaterThan(3);
+    expect(waterDip(1250, 40)).toBeGreaterThan(2);
     expect(waterDip(1250, -40)).toBe(0);
     expect(waterDip(1000, 40)).toBe(0);
     expect(groundHeight(track, 1250, 40)).toBeLessThan(track.heightAt(1250) - 2);
+  });
+  it("dno zbiornika lezy pod lustrem wody na calej dlugosci (nic nie przebija)", () => {
+    for (const w of WATER_BODIES) {
+      const level = waterLevel(track, w);
+      for (let s = w.s - w.halfLength * 0.6; s <= w.s + w.halfLength * 0.6; s += 7) {
+        for (let l = w.nearLateral + 10; l <= Math.min(w.farLateral, 60); l += 5) {
+          expect(groundHeight(track, s, l)).toBeLessThan(level);
+        }
+      }
+    }
+  });
+  it("droga nad woda jest plaska, wiec lustro wody jest tuz pod nia na calym odcinku", () => {
+    for (const w of WATER_BODIES) {
+      for (let s = w.s - w.halfLength; s <= w.s + w.halfLength; s += 10) {
+        expect(Math.abs(track.heightAt(s) - track.heightAt(w.s))).toBeLessThan(0.5);
+      }
+    }
   });
 });
 

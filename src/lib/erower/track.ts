@@ -14,6 +14,14 @@ const SEGMENT = 120;
 const OBSTACLE_SEGMENT = 60;
 /** Dzialki: pierwsze metry trasy to ziemia bez przeszkod. */
 const PLOTS_END = 100;
+/**
+ * Odcinki nad woda (jezioro 25 km gry, morze 120 km gry): plaska droga na +-halfLength [m swiata].
+ * Render bierze stad srodki zbiornikow; zbiornik musi byc krotszy niz plaski odcinek.
+ */
+export const WATERFRONTS = [
+  { id: "lake", s: worldFromGameKm(25), halfLength: 170 },
+  { id: "sea", s: worldFromGameKm(120), halfLength: 450 },
+] as const;
 
 export interface Track {
   seed: number;
@@ -85,10 +93,20 @@ export function createTrack(seed = 1990): Track {
   // W okolicy wiatraka bazowe pagorki sa wygaszane do stalej wysokosci, bo
   // inaczej potrafily "zjesc" podjazd (dolina akurat pod wzgorzem).
   const base = hill(windmillS - sc(2500));
-  const physHeight = (s: number) => {
+  const hills = (s: number) => {
     const w = Math.exp(-(((s - windmillS) / sc(3000)) ** 4));
     const d = (s - windmillS) / sc(900);
     return hill(s) * (1 - w) + base * w + sc(28) * Math.exp(-d * d);
+  };
+  // Nad jeziorem i morzem droga jest plaska (jak bulwar): woda ma staly poziom, a pagorki
+  // +-10 m w renderze chowaly ja pod brzegiem na jednym koncu i stawialy nad droga na drugim.
+  const physHeight = (s: number) => {
+    let h = hills(s);
+    for (const wf of WATERFRONTS) {
+      const w = Math.exp(-(((s - wf.s) / wf.halfLength) ** 8));
+      h = h * (1 - w) + hills(wf.s) * w;
+    }
+    return h;
   };
   // Zakrety: krzywizna jako szum. Fale 600/250 m i amplitudy dobrane tak, by
   // promien skretu nie spadl ponizej ~65 m (test); dzialki (pierwsze ~150 m) prosto.

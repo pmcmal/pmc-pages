@@ -78,8 +78,10 @@ export interface WaterBody {
  * ale nadal na kilkanascie sekund jazdy.
  */
 export const WATER_BODIES: readonly WaterBody[] = [
-  { id: "lake", s: worldFromGameKm(25), halfLength: 110, nearLateral: 16, farLateral: 110, depth: 6, color: 0x3f7fa8 },
-  { id: "sea", s: worldFromGameKm(120), halfLength: 300, nearLateral: 20, farLateral: 200, depth: 7, color: 0x2f6f99 },
+  // Plytkie niecki i woda blisko drogi: przy glebokosci 6-7 m brzeg zaslanial wode z wysokosci kamery
+  // i z drogi bylo widac tylko waski pasek. Morze siega daleko, zeby laczylo sie z horyzontem.
+  { id: "lake", s: worldFromGameKm(25), halfLength: 110, nearLateral: 12, farLateral: 160, depth: 2.6, color: 0x3f7fa8 },
+  { id: "sea", s: worldFromGameKm(120), halfLength: 300, nearLateral: 16, farLateral: 900, depth: 2.4, color: 0x2f6f99 },
 ];
 
 /** Glebokosc niecki wodnej w punkcie (s, lateral): 0 poza zbiornikiem. */
@@ -143,5 +145,8 @@ export function groundHeight(track: Track, s: number, lateral: number): number {
     const bump = 1 - Math.min(1, Math.abs(a - (hw + 2.6)) / 1.5);
     ditch = -0.32 * Math.max(0, bump) * (1 - urbanWeight(track, s));
   }
-  return y0 + shoulder + ditch + terrainNoise(s, lateral) * 2.6 * t + duneBump(s, lateral) * t - waterDip(s, lateral);
+  // W niecce wodnej szum terenu gasnie: dno ma lezec pod lustrem wody, a nie przebijac przez nie.
+  const dip = waterDip(s, lateral);
+  const calm = 1 - Math.min(1, dip / 1.2);
+  return y0 + shoulder + ditch + terrainNoise(s, lateral) * 2.6 * t * calm + duneBump(s, lateral) * t - dip;
 }
