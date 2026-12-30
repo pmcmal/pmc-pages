@@ -51,7 +51,7 @@ const ERower = () => {
       <>
         <h1 className="sr-only">{t("projects.erower.title")}</h1>
         <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1a1612] text-amber-100">…</div>}>
-          <RideView build={save.build} stats={stats} track={track} onFinish={finishRide} onQuit={() => setPhase("garage")} />
+          <RideView build={save.build} stats={stats} track={track} rideSeed={save.ridesCount} onFinish={finishRide} onQuit={() => setPhase("garage")} />
         </Suspense>
       </>
     );

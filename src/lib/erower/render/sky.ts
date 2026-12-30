@@ -16,6 +16,7 @@ uniform vec3 uMid;
 uniform vec3 uZenith;
 uniform vec3 uSunDir;
 uniform float uTime;
+uniform float uOvercast;
 varying vec3 vDir;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -31,7 +32,10 @@ void main() {
   // gladki gradient: cieply horyzont -> jasny blekit -> glebszy zenit (bez schodkow)
   vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.32, y));
   col = mix(col, uZenith, smoothstep(0.2, 0.95, y));
-  float sd = max(dot(d, uSunDir), 0.0);
+  // deszcz: niebo zasnute szarosciami (horyzont zostaje kolorem mgly, wiec dal wtapia sie w niebo)
+  vec3 greyCol = mix(uHorizon, vec3(0.34, 0.39, 0.46), smoothstep(0.0, 0.55, y));
+  col = mix(col, greyCol, uOvercast);
+  float sd = max(dot(d, uSunDir), 0.0) * (1.0 - uOvercast);
   // poswiata slonca: szeroka cieplo-pomaranczowa i waski jasny rdzen
   col += vec3(1.0, 0.7, 0.4) * pow(sd, 5.0) * 0.28 * (1.0 - y * 0.5);
   col += vec3(1.0, 0.85, 0.6) * pow(sd, 40.0) * 0.55;
@@ -39,10 +43,11 @@ void main() {
   if (d.y > 0.02) {
     vec2 p = d.xz / (d.y + 0.12) * 1.5 + vec2(uTime * 0.012, 0.0);
     float n = vnoise(p) * 0.55 + vnoise(p * 2.1 + 7.0) * 0.3 + vnoise(p * 4.3) * 0.15;
-    float cover = smoothstep(0.5, 0.68, n);
+    float cover = max(smoothstep(0.5, 0.68, n), uOvercast * smoothstep(0.02, 0.18, d.y));
     float shade = clamp((n - 0.5) * 3.0, 0.0, 1.0);
     vec3 cloud = mix(vec3(1.0, 0.98, 0.94), vec3(0.8, 0.84, 0.94), shade * 0.7);
     cloud += vec3(1.0, 0.75, 0.45) * pow(sd, 4.0) * 0.2 * (1.0 - shade);
+    cloud = mix(cloud, vec3(0.52, 0.56, 0.62) * (1.0 - 0.3 * shade), uOvercast);
     float fade = smoothstep(0.02, 0.22, d.y); // przy horyzoncie chmury gina w mgle
     col = mix(col, cloud, cover * fade * 0.9);
   }
@@ -57,6 +62,8 @@ void main() {
 export interface Sky {
   mesh: THREE.Mesh;
   update(time: number): void;
+  /** Zachmurzenie 0..1 i kolor horyzontu (wspolny z mgla). */
+  setWeather(overcast: number, horizon: THREE.Color): void;
   dispose(): void;
 }
 
@@ -71,6 +78,7 @@ export function createSky(sunDir: THREE.Vector3, horizon: THREE.Color): Sky {
       uZenith: { value: new THREE.Color(0x3a82dc) },
       uSunDir: { value: sunDir.clone().normalize() },
       uTime: { value: 0 },
+      uOvercast: { value: 0 },
     },
     side: THREE.BackSide,
     depthWrite: false,
@@ -83,6 +91,10 @@ export function createSky(sunDir: THREE.Vector3, horizon: THREE.Color): Sky {
     mesh,
     update: (t) => {
       mat.uniforms.uTime.value = t;
+    },
+    setWeather: (overcast, h) => {
+      mat.uniforms.uOvercast.value = overcast;
+      (mat.uniforms.uHorizon.value as THREE.Color).copy(h);
     },
     dispose: () => {
       geo.dispose();

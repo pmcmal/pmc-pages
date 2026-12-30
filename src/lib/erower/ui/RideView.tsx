@@ -5,12 +5,13 @@
 // komunikat, zmiana jakosci.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BatteryFull, FastForward, Flag, Minus, Pause, Plus, Volume2, VolumeX, Zap } from "lucide-react";
+import { ArrowUp, BatteryFull, CloudRain, FastForward, Flag, Minus, Pause, Plus, Volume2, VolumeX, Wind, Zap } from "lucide-react";
 import { RideInputController } from "../input";
 import { RideAudio, loadSoundEnabled, storeSoundEnabled } from "../render/audio";
 import type { QualityLevel } from "../render/quality";
 import { RideScene } from "../render/scene";
 import { toGameKm, toGameMeters } from "../scale";
+import { forcedEvents } from "../route-events";
 import { createRide, stepRide, summarize } from "../sim/ride";
 import type { Track } from "../track";
 import { loadTimeScale, nextTimeScale, storeTimeScale, type TimeScale } from "../time-scale";
@@ -20,6 +21,8 @@ export interface RideViewProps {
   build: BikeBuild;
   stats: BikeStats;
   track: Track;
+  /** Numer jazdy: kolejne jazdy maja inne zdarzenia na trasie (route-events.ts). */
+  rideSeed?: number;
   onFinish: (summary: RideSummary) => void;
   onQuit: () => void;
 }
@@ -50,6 +53,11 @@ interface HudEls {
   next?: HTMLElement | null;
   nextBar?: HTMLElement | null;
   dots?: HTMLElement | null;
+  cond?: HTMLElement | null;
+  windBox?: HTMLElement | null;
+  windArrow?: HTMLElement | null;
+  windVal?: HTMLElement | null;
+  rainBox?: HTMLElement | null;
 }
 
 // Dystans z toru jest w metrach swiata; gracz widzi jednostki gry (scale.ts).
@@ -58,7 +66,7 @@ const fmtDistance = (worldM: number) => {
   return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`;
 };
 
-export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProps) => {
+export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: RideViewProps) => {
   const { t } = useTranslation();
   const hostRef = useRef<HTMLDivElement>(null);
   const hud = useRef<HudEls>({});
@@ -67,8 +75,8 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
   const audioRef = useRef<RideAudio | null>(null);
   const pausedRef = useRef(false);
   const finishRef = useRef<() => void>(() => undefined);
-  const propsRef = useRef({ build, stats, track, onFinish });
-  propsRef.current = { build, stats, track, onFinish };
+  const propsRef = useRef({ build, stats, track, rideSeed, onFinish });
+  propsRef.current = { build, stats, track, rideSeed, onFinish };
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -126,8 +134,8 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const { build: b, stats: st, track: tr } = propsRef.current;
-    const ctx: RideContext = { stats: st, track: tr };
+    const { build: b, stats: st, track: tr, rideSeed: seed } = propsRef.current;
+    const ctx: RideContext = { stats: st, track: tr, rideSeed: seed };
 
     const canvas = document.createElement("canvas");
     canvas.className = "block h-full w-full"; // wypelnia hosta; bufor i dpr ustawia RideScene
@@ -156,6 +164,12 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
       return;
     }
     setQuality(scene.quality);
+
+    // dev ?ev=rain|wind|wind-tail|dog|tractor: wymusza zdarzenie od miejsca startu (do zrzutow ekranu)
+    const dbgEv = dbg?.get("ev");
+    if (dbgEv === "rain" || dbgEv === "wind" || dbgEv === "wind-tail" || dbgEv === "dog" || dbgEv === "tractor") {
+      ctx.routeEvents = forcedEvents(dbgEv, Math.max(0, Number(dbg?.get("start")) || 0) + 5);
+    }
 
     const state: RideState = createRide(ctx);
     const dbgStart = Number(dbg?.get("start"));
@@ -222,6 +236,22 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
       else if (ev === "battery:5") pushMessage(tt("erower.ride.msg.battery5"));
       else if (ev === "battery:empty") pushMessage(tt("erower.ride.msg.batteryEmpty"));
       else if (ev === "tired") pushMessage(tt("erower.ride.msg.tired"));
+      else if (ev === "wind:head") pushMessage(tt("erower.ride.msg.windHead"));
+      else if (ev === "wind:tail") pushMessage(tt("erower.ride.msg.windTail"));
+      else if (ev === "rain:start") pushMessage(tt("erower.ride.msg.rainStart"));
+      else if (ev === "rain:end") pushMessage(tt("erower.ride.msg.rainEnd"));
+      else if (ev === "dog:start") pushMessage(tt("erower.ride.msg.dogStart"));
+      else if (ev === "dog:escaped") pushMessage(tt("erower.ride.msg.dogEscaped"));
+      else if (ev === "dog:caught") {
+        scene.impulse(0.8);
+        pushMessage(tt("erower.ride.msg.dogCaught"));
+      } else if (ev === "tractor:start") pushMessage(tt("erower.ride.msg.tractorStart"));
+      else if (ev === "tractor:hit") {
+        scene.impulse(1);
+        pushMessage(tt("erower.ride.msg.tractorHit"));
+      } else if (ev === "tractor:passed") pushMessage(tt("erower.ride.msg.tractorPassed"));
+      else if (ev === "tractor:off") pushMessage(tt("erower.ride.msg.tractorOff"));
+      else if (ev === "regen") pushMessage(tt("erower.ride.msg.regen", { wh: (state.regenWh ?? 0).toFixed(1) }));
       else if (ev.startsWith("checkpoint:")) {
         const id = ev.slice("checkpoint:".length);
         const cp = tr.checkpoints.find((c) => c.id === id);
@@ -248,6 +278,16 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
       }
       if (h.stamina) h.stamina.style.width = `${Math.max(0, Math.min(1, state.stamina)) * 100}%`;
       if (h.power) h.power.textContent = String(Math.round(state.motorPower));
+      // chip warunkow: wiatr (strzalka w gore = w plecy, w dol = w twarz) i deszcz; ukryty, gdy spokojnie
+      const wnd = state.wind ?? 0;
+      const rn = state.rain ?? 0;
+      const showWind = Math.abs(wnd) >= 0.5;
+      const showRain = rn > 0.05;
+      if (h.cond) h.cond.style.display = showWind || showRain ? "flex" : "none";
+      if (h.windBox) h.windBox.style.display = showWind ? "flex" : "none";
+      if (h.windArrow) h.windArrow.style.transform = `rotate(${wnd < 0 ? 180 : 0}deg)`;
+      if (h.windVal) h.windVal.textContent = `${Math.abs(wnd).toFixed(1)} ${tRef.current("erower.ride.hud.ms")}`;
+      if (h.rainBox) h.rainBox.style.display = showRain ? "flex" : "none";
       if (h.next) {
         const i = tr.checkpoints.findIndex((c) => c.s > state.s);
         const next = i >= 0 ? tr.checkpoints[i] : undefined;
@@ -452,6 +492,24 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
             <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/20">
               <div ref={setRef("nextBar")} className="h-full w-0 rounded-full bg-amber-300" />
             </div>
+          </div>
+          {/* warunki na trasie: wiatr (strzalka + sila) i deszcz; widoczne tylko, gdy cos wieje lub pada */}
+          <div
+            ref={setRef("cond")}
+            style={{ display: "none" }}
+            className={`${card} items-center gap-2.5 px-3 py-1 text-xs font-bold tabular-nums`}
+            aria-label={t("erower.ride.hud.conditions")}
+          >
+            <span ref={setRef("windBox")} style={{ display: "none" }} className="items-center gap-1">
+              <Wind className="h-3.5 w-3.5 text-sky-200" aria-hidden />
+              <span ref={setRef("windArrow")} className="inline-flex transition-transform duration-300" aria-hidden>
+                <ArrowUp className="h-3.5 w-3.5 text-amber-300" />
+              </span>
+              <span ref={setRef("windVal")}>0</span>
+            </span>
+            <span ref={setRef("rainBox")} style={{ display: "none" }} className="items-center gap-1" aria-label={t("erower.ride.hud.rain")}>
+              <CloudRain className="h-4 w-4 text-sky-300" aria-hidden />
+            </span>
           </div>
         </div>
 

@@ -143,6 +143,17 @@ export interface RideState {
   finished: boolean;
   /** Zdarzenia z tej klatki (np. "pothole", "puddle", "checkpoint:sklep") do dzwiekow/HUD. */
   events: string[];
+  // Zdarzenia na trasie (sim/events-sim.ts); opcjonalne, zeby stary kod i testy ich nie wymagaly.
+  /** Wiatr wzdluz drogi [m/s]: > 0 w plecy, < 0 w twarz (wygladzony na krancach odcinka). */
+  wind?: number;
+  /** Deszcz 0..1 (wygladzony na krancach pasa). */
+  rain?: number;
+  /** Pies: pozycja do renderu (mode: 0 brak, 1 czeka, 2 goni, 3 dopadl, 4 zostaje w tyle). */
+  dog?: { active: boolean; mode: number; s: number; lateral: number };
+  /** Wolny traktor z przyczepa: s = tyl przyczepy [m swiata]. */
+  tractor?: { active: boolean; s: number; lateral: number; speed: number };
+  /** Energia odzyskana na zjezdzie (Wh pakietu) od poprzedniego zdarzenia "regen". */
+  regenWh?: number;
 }
 
 /** Przeszkoda/obiekt na trasie (generowany z ziarna, wspolny dla sim i renderu). */
@@ -187,6 +198,11 @@ export interface RideSummary {
   /** Id punktow kontrolnych, do ktorych dojechal, z czasem dojazdu [s gry]. */
   checkpoints: Array<{ id: string; time: number }>;
   obstaclesHit: number;
+  /** Zdarzenia na trasie (opcjonalne): odzysk na zjazdach [Wh], psy, uderzenia w traktor. */
+  regenWh?: number;
+  dogsEscaped?: number;
+  dogsCaught?: number;
+  tractorHits?: number;
 }
 
 /** Zapis gry w localStorage (sim/save.ts). Nowe pola: opcjonalne albo z migracja wersji. */
@@ -211,4 +227,8 @@ export interface SaveState {
 export interface RideContext {
   stats: BikeStats;
   track: import("./track").Track;
+  /** Numer jazdy: razem z ziarnem trasy wyznacza zdarzenia na trasie (domyslnie 0 = stale, testy). */
+  rideSeed?: number;
+  /** Gotowa lista zdarzen (dev ?ev=, testy); domyslnie generowana z ziaren. */
+  routeEvents?: import("./route-events").RouteEvents;
 }

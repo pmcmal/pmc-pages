@@ -52,6 +52,21 @@ Realistyczna fizyka daje jazdę 1:1 trwającą od 57 minut (pierwszy rower) do 5
   - albo gracz kliknie „Wracam”.
 - `events`: `pothole`, `puddle`, `bump`, `checkpoint:<id>`, `battery:20`, `battery:5`, `battery:empty`, `tired`.
 
+## Zdarzenia na trasie (route-events.ts, sim/events-sim.ts, render/events-view.ts)
+Jazda ma się zmieniać co kilkanaście-kilkadziesiąt sekund. Zdarzenia są **deterministyczne z ziarna trasy i numeru jazdy** (`RideContext.rideSeed`, domyślnie 0 = stałe: testy i bot). Gra podaje `save.ridesCount`, więc każda kolejna jazda ma inny układ. Generator (`generateRouteEvents`) jest czysty i liczy w metrach świata (jazda ok. 5-7 m/s). Zdarzenia zaczynają się po 150 m (pierwsza jazda jest spokojna), traktor po 500 m.
+
+| Zdarzenie | Jak często | Fizyka | Obraz, dźwięk, HUD |
+|---|---|---|---|
+| **Wiatr** (`wind:head`, `wind:tail`) | odcinki 200-500 m ze szczelinami 40-150 m; w twarz 1.4-2.6 m/s, w plecy 2.4-4 m/s | opór powietrza z prędkości względnej `(v − wiatr)·abs(v − wiatr)`: w twarz kosztuje, w plecy pomaga; na krańcach narasta w 40 m | trawa i drzewa kołyszą się mocniej i wyginają z wiatrem, smugi i liście, chip ze strzałką (w górę = w plecy) i m/s, szum |
+| **Deszcz** (`rain:start`, `rain:end`) | pasy 250-450 m co 500-1300 m | opór toczenia: asfalt +8%, szuter/ziemia/trawa do +28% (więcej przy słabej oponie) | kropelki (InstancedMesh przy kamerze), szare niebo, mgła, mokro, „Pada deszcz”, szum |
+| **Pies** (`dog:start`, `dog:escaped`, `dog:caught`) | co kilkaset m, zamiennie z traktorem | czeka przy drodze, rusza gdy go miniesz, biegnie 18 km/h przez 6-10 s. Powyżej ok. 16 km/h uciekasz. Dogonił: −30% prędkości, −0.2 sił | low-poly pies, szczekanie, wstrząs kamery |
+| **Traktor** (`tractor:start/hit/passed/off`) | ok. 30% spotkań, po 500 m | 12-15 km/h na `lateral` 0.35, po 110-170 m zjeżdża w pole. Za nim hamujesz do jego tempa (silnik 10%), wyprzedzasz na lewo (`lateral` < −0.6). Uderzenie (zbyt szybko z tyłu albo z boku): prędkość −50...−60%, odepchnięcie | traktor z przyczepą, warkot |
+| **Odzysk** (`regen`) | zjazd > 4% | tylko silnik w piaście (mid nie), wspomaganie > 0; energia wraca do pakietu, lekko hamuje | „+N Wh ze zjazdu”, dźwięk |
+
+- `RideState` ma pola opcjonalne `wind`, `rain`, `dog`, `tractor`, `regenWh`; `RideSummary` ma `regenWh`, `dogsEscaped`, `dogsCaught`, `tractorHits`. Obiekty psa i traktora powstają raz w `createRide` (pętla klatki bez alokacji).
+- **Balans**: bot (trasa 1990, jazda 0) mieści się w widełkach bez zmiany testów. Za traktorem silnik pracuje 10%, bo rower i tak jedzie wolno (inaczej zejście poniżej limitu wspomagania 25 km/h zjadało kilka procent baterii na traktor).
+- **Dev**: `?ev=rain|wind|wind-tail|dog|tractor` z `?start=<m>` wymusza zdarzenie (tylko DEV).
+
 ## Części i ekonomia (sim/catalog.ts, sim/bike.ts, sim/economy.ts)
 Ceny w zł, rynek wtórny. Poziomy (`tier`) odblokowują się wyzwaniami.
 

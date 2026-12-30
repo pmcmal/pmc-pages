@@ -10,6 +10,7 @@ import { createSky, type Sky } from "./sky";
 import { AUTO_WINDOW, QUALITY, chooseQuality, pixelRatioFor, type QualityLevel } from "./quality";
 import { createBikeModel, type BikeModel } from "./rider";
 import { World } from "./world";
+import { EventsView, Weather } from "./events-view";
 
 /**
  * Konwencja przechylu: RideState.lean > 0 = przechyl w prawo (jak lateral > 0).
@@ -32,6 +33,9 @@ const smoothstep = (a: number, b: number, x: number) => {
 
 // Cieple, jasne popoludnie: mgla ma barwe horyzontu nieba (sky.ts), wiec dal wtapia sie w niebo.
 const FOG_COLOR = 0xf6dcb8;
+const FOG_COLOR_C = new THREE.Color(FOG_COLOR);
+/** Kolor mgly i horyzontu w deszczu (szary, chlodny) oraz sila zasnucia nieba. */
+const RAIN_FOG = new THREE.Color(0x98a2ad);
 const SUN_DIR = new THREE.Vector3(-0.5, 0.5, 0.7).normalize();
 const ROUGHNESS: Record<string, number> = { asphalt: 0.25, gravel: 0.8, dirt: 1, grass: 1.4 };
 
@@ -65,6 +69,13 @@ export class RideScene {
   private readonly world: World;
   private readonly bike: BikeModel;
   private readonly sky: Sky;
+  private readonly eventsView: EventsView;
+  private readonly weather: Weather;
+  private readonly hemi: THREE.HemisphereLight;
+  private readonly sunLight: THREE.DirectionalLight;
+  private readonly fogColor = new THREE.Color(FOG_COLOR);
+  /** Wygladzone zachmurzenie/mokro (szybko rosnie, wolno schnie). */
+  private wet = 0;
   private readonly track: Track;
   private readonly reducedMotion: boolean;
   private readonly onQualityChange?: (level: QualityLevel) => void;
@@ -105,18 +116,25 @@ export class RideScene {
     this.scene.add(this.world.group);
 
     // Hemisphere: niebo z gory, cieplo odbite od ziemi z dolu - wypelnia cienie kolorem zamiast czerni.
-    this.scene.add(new THREE.HemisphereLight(0xbfdcff, 0xb9a066, 1.5));
+    this.hemi = new THREE.HemisphereLight(0xbfdcff, 0xb9a066, 1.5);
+    this.scene.add(this.hemi);
     // Miekkie, cieple slonce. Prawdziwych map cieni nie uzywamy (koszt na telefonie),
     // a rower ma pod soba cien-plame; cieniowanie bryl daje sam Lambert.
     const sun = new THREE.DirectionalLight(0xffe2b0, 2.3);
     sun.position.copy(SUN_DIR).multiplyScalar(100);
     this.scene.add(sun);
+    this.sunLight = sun;
 
     this.sky = createSky(SUN_DIR, new THREE.Color(FOG_COLOR));
     this.scene.add(this.sky.mesh);
 
     this.bike = createBikeModel(opts.build);
     this.scene.add(this.bike.group);
+
+    this.eventsView = new EventsView(opts.track);
+    this.scene.add(this.eventsView.group);
+    this.weather = new Weather(opts.reducedMotion);
+    this.scene.add(this.weather.group);
 
     this.applyQuality();
   }
@@ -136,7 +154,7 @@ export class RideScene {
 
   private applyQuality() {
     const q = QUALITY[this.level];
-    this.scene.fog = new THREE.Fog(FOG_COLOR, q.range * 0.3, q.range * 0.97);
+    this.scene.fog = new THREE.Fog(this.fogColor.clone(), q.range * 0.3, q.range * 0.97);
   }
 
   resize(cssW: number, cssH: number) {
@@ -233,8 +251,34 @@ export class RideScene {
     this.sky.mesh.position.copy(this.camera.position);
     this.sky.update(this.time);
 
+    this.eventsView.update(state, dt, this.time);
+    this.updateWeather(state, speed, dt, heading);
+
     this.renderer.render(this.scene, this.camera);
     this.sampleFps(dt);
+  }
+
+  /** Pogoda: szare niebo i mgla, ciemniejsze swiatlo, mokro, deszcz i smugi wiatru, kolysanie roslin. */
+  private updateWeather(state: RideState, speed: number, dt: number, heading: number) {
+    const rain = state.rain ?? 0;
+    const wind = state.wind ?? 0;
+    // zachmurzenie rosnie od razu z deszczem, wysycha wolniej (kaluze po przejsciu chmury)
+    this.wet += (rain - this.wet) * Math.min(1, dt * (rain > this.wet ? 1.5 : 0.35));
+    const w = this.wet;
+    this.fogColor.copy(FOG_COLOR_C).lerp(RAIN_FOG, Math.min(1, w * 0.95));
+    const fog = this.scene.fog as THREE.Fog;
+    const range = QUALITY[this.level].range;
+    fog.color.copy(this.fogColor);
+    fog.near = range * 0.3 * (1 - 0.55 * w);
+    fog.far = range * 0.97 * (1 - 0.3 * w);
+    this.renderer.setClearColor(this.fogColor, 1);
+    this.sky.setWeather(Math.min(1, w * 1.1), this.fogColor);
+    this.hemi.intensity = 1.5 - 0.4 * w;
+    this.sunLight.intensity = 2.3 - 1.4 * w;
+    const wx = Math.sin(heading) * wind;
+    const wz = Math.cos(heading) * wind;
+    this.world.setWeather(wx, wz, w);
+    this.weather.update(rain, wind, speed, dt, this.camera.position, heading);
   }
 
   /** Ponowne narysowanie ostatniej klatki (po zmianie rozmiaru w pauzie, gdy canvas sie wyczyscil). */
@@ -280,6 +324,8 @@ export class RideScene {
     this.world.dispose();
     this.bike.dispose();
     this.sky.dispose();
+    this.eventsView.dispose();
+    this.weather.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }

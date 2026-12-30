@@ -14,3 +14,11 @@ export function assistFraction(level: number): number {
   const i = Math.min(5, Math.max(0, Math.round(level)));
   return ASSIST_FRACTIONS[i];
 }
+
+/** Zasada oporu powietrza: sila [N] dla predkosci wzglednej wzgledem powietrza (wiatr w plecy > 0). */
+export function airDrag(cda: number, speed: number, wind: number): number {
+  const rel = speed - wind;
+  // stojacy rower nie moze sie toczyc sam od wiatru w plecy (brak oporu toczenia przy v ~ 0)
+  if (speed < 0.3 && rel < 0) return 0;
+  return 0.5 * AIR_DENSITY * cda * rel * Math.abs(rel);
+}

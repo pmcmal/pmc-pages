@@ -4,7 +4,8 @@
 // nie ma w RideState) trzymamy w WeakMap, wiec stan pozostaje zgodny z typem.
 import { MAP_SCALE } from "../scale";
 import type { RideContext, RideInput, RideState, RideSummary, TrackObstacle } from "../types";
-import { AIR_DENSITY, assistFraction, CRR, G, LEG_POWER, RIDER_MASS } from "./physics";
+import { accumulateRegen, applyEncounters, createRouteRuntime, FOLLOW_MOTOR, rainRollFactor, regenPower, updateConditions, type RouteRuntime } from "./events-sim";
+import { airDrag, assistFraction, CRR, G, LEG_POWER, RIDER_MASS } from "./physics";
 
 /** Maks. krok czasu: render moze dac duzy dt po zawieszeniu karty. */
 const MAX_DT = 0.25;
@@ -43,6 +44,8 @@ interface Internal {
   idleTime: number;
   flag20: boolean;
   flag5: boolean;
+  /** Wiatr, deszcz, pies, traktor, odzysk (sim/events-sim.ts). */
+  route: RouteRuntime;
 }
 
 const internals = new WeakMap<RideState, Internal>();
@@ -52,10 +55,11 @@ export function createRide(ctx: RideContext): RideState {
     s: 0, lateral: 0, speed: 0, lean: 0, energyWh: ctx.stats.energyWh, stamina: 1, assist: 2,
     motorPower: 0, time: 0, surface: ctx.track.surfaceAt(0), finished: false, events: [],
   };
+  const route = createRouteRuntime(state, ctx);
   internals.set(state, {
     pedalEnergyWh: 0, maxSpeed: 0, obstaclesHit: 0, checkpoints: [], nextCheckpoint: 0,
     obstacles: [], hit: [], windowStart: 0, windowEnd: -1, exhausted: false, idleTime: 0,
-    flag20: false, flag5: false,
+    flag20: false, flag5: false, route,
   });
   return state;
 }
@@ -89,6 +93,9 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
     wall = true;
   }
 
+  // Zdarzenia na trasie: wiatr, deszcz, pies, traktor (stan w state.wind/rain/dog/tractor).
+  updateConditions(state, it.route, ctx, dt);
+
   // Jezdziec: zmeczony bez wspomagania (assist 0) nie ma czym jechac i musi odpoczac.
   // Ze wspomaganiem zmeczony dalej pedaluje (moc nog spada do 50%) i silnik pomaga.
   // Bez mocy silnika (odciety przez za wysokie napiecie) jedzie sie jak na samych nogach.
@@ -112,24 +119,30 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
       const load = clamp(electric / (stats.packVoltageNominal * stats.packMaxA), 0, 1);
       electric *= 1 + 0.25 * load;
     }
+    // w korku za traktorem silnik nie rozwija pelnej mocy (rower i tak jedzie wolno)
+    if (it.route.following) { wheelMotor *= FOLLOW_MOTOR; electric *= FOLLOW_MOTOR; }
   }
   state.motorPower = wheelMotor;
 
   // Sily wzdluz drogi.
   const m = RIDER_MASS + stats.mass;
   const sinT = slope / Math.sqrt(1 + slope * slope);
-  const crr = CRR[surface] * stats.rollingFactor * (surface === "asphalt" ? 1 : 1 + 0.5 * (1 - stats.offroadGrip));
+  const crr = CRR[surface] * stats.rollingFactor * (surface === "asphalt" ? 1 : 1 + 0.5 * (1 - stats.offroadGrip)) *
+    rainRollFactor(state.rain ?? 0, surface, stats.offroadGrip);
   const drive = (legP + wheelMotor) / Math.max(v0, 1.0);
   const roll = v0 > 0.01 ? crr * m * G : 0;
-  const air = 0.5 * AIR_DENSITY * stats.cda * v0 * v0;
+  const air = airDrag(stats.cda, v0, state.wind ?? 0); // wzgledem powietrza: wiatr w twarz kosztuje, w plecy pomaga
   const grav = m * G * sinT;
-  const brakeF = brake * m * 5 * (v0 > 0.01 ? 1 : 0);
+  // odzysk na zjezdzie (tylko silnik w piascie): hamuje troche, a energia wraca do pakietu
+  const regenW = regenPower(stats, slope, v0, assist);
+  const brakeF = brake * m * 5 * (v0 > 0.01 ? 1 : 0) + (regenW > 0 ? regenW / Math.max(v0, 1.5) : 0);
   let v = v0 + ((drive - roll - air - grav - brakeF) / m) * dt;
   if (v < 0) v = 0;
   if (wall) v *= Math.exp(-4 * dt);
 
   // Przeszkody z okna zbuforowanego co OBSTACLE_WINDOW m (bez alokacji co klatke).
   const s0 = state.s;
+  v = applyEncounters(state, it.route, v, s0, dt); // pies gryzie, traktor blokuje
   const s1 = s0 + v * dt;
   if (s1 > it.windowEnd) {
     it.windowStart = s0;
@@ -164,7 +177,8 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
   // Bateria: zuzycie x MAP_SCALE, bo mapa jest tyle razy krotsza (energyWh zostaje w Wh pakietu,
   // zeby HUD pokazywal prawdziwy pakiet).
   const used = (electric * dt * MAP_SCALE) / 3600;
-  state.energyWh = Math.max(0, state.energyWh - used);
+  const regained = accumulateRegen(state, it.route, regenW, dt, stats.energyWh);
+  state.energyWh = Math.min(stats.energyWh, Math.max(0, state.energyWh - used + regained));
   const cap = stats.energyWh;
   if (cap > 0) {
     if (!it.flag20 && state.energyWh < 0.2 * cap) { it.flag20 = true; state.events.push("battery:20"); }
@@ -223,5 +237,9 @@ export function summarize(state: RideState, ctx: RideContext): RideSummary {
     pedalEnergyWh: it ? it.pedalEnergyWh : 0,
     checkpoints: it ? it.checkpoints.map((c) => ({ id: c.id, time: c.time * MAP_SCALE })) : [],
     obstaclesHit: it ? it.obstaclesHit : 0,
+    regenWh: it ? it.route.regenTotal : 0,
+    dogsEscaped: it ? it.route.dogsEscaped : 0,
+    dogsCaught: it ? it.route.dogsCaught : 0,
+    tractorHits: it ? it.route.tractorHits : 0,
   };
 }

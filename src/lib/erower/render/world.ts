@@ -60,6 +60,10 @@ export class World {
   private readonly names: Record<string, string>;
   private readonly atlas = atlasTexture();
   private readonly time = { value: 0 };
+  // pogoda: wiatr (wektor XZ [m/s] i wzmocnienie kolysania) i mokro (przyciemnienie), patrz setWeather
+  private readonly windVec = { value: new THREE.Vector2() };
+  private readonly windAmp = { value: 0 };
+  private readonly wet = { value: 0 };
   private readonly signTextures = new Map<string, THREE.CanvasTexture>();
   private readonly signMaterials = new Map<string, THREE.MeshBasicMaterial>();
   private readonly atlasMat: THREE.MeshLambertMaterial;
@@ -121,8 +125,11 @@ export class World {
     m.onBeforeCompile = (shader, renderer) => {
       prev.call(m, shader, renderer);
       shader.uniforms.uTime = time;
+      shader.uniforms.uWindVec = this.windVec;
+      shader.uniforms.uWindAmp = this.windAmp;
+      shader.uniforms.uWet = this.wet;
       shader.vertexShader = shader.vertexShader
-        .replace("void main() {", () => "attribute vec4 aTile;\nattribute float aSway;\nuniform float uTime;\nflat varying vec4 vTile;\nvoid main() {")
+        .replace("void main() {", () => "attribute vec4 aTile;\nattribute float aSway;\nuniform float uTime;\nuniform vec2 uWindVec;\nuniform float uWindAmp;\nflat varying vec4 vTile;\nvoid main() {")
         .replace(
           "#include <uv_vertex>",
           () => `#include <uv_vertex>
@@ -136,12 +143,13 @@ export class World {
           () => `#include <begin_vertex>
   if (aSway > 0.0 && aSway < 50.0) {
     float ph = uTime * 1.7 + transformed.x * 0.31 + transformed.z * 0.23;
-    transformed.x += sin(ph) * 0.07 * aSway;
-    transformed.z += cos(ph * 0.8) * 0.05 * aSway;
+    // wiatr zdarzen: mocniejsze kolysanie i stale wygiecie roslin w strone, w ktora wieje
+    transformed.x += sin(ph) * 0.07 * aSway * (1.0 + uWindAmp) + uWindVec.x * 0.05 * aSway;
+    transformed.z += cos(ph * 0.8) * 0.05 * aSway * (1.0 + uWindAmp) + uWindVec.y * 0.05 * aSway;
   }`,
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace("void main() {", () => "flat varying vec4 vTile;\nvoid main() {")
+        .replace("void main() {", () => "flat varying vec4 vTile;\nuniform float uWet;\nvoid main() {")
         .replace(
           "#include <map_fragment>",
           () => `#ifdef USE_MAP
@@ -152,7 +160,9 @@ export class World {
   vec2 cellUv = vTile.zw / 16.0;
   vec4 sampledDiffuseColor = textureGrad(map, aUv, dFdx(vMapUv) * cellUv * vec2(1.0, -1.0), dFdy(vMapUv) * cellUv * vec2(1.0, -1.0));
   diffuseColor *= sampledDiffuseColor;
-#endif`,
+#endif
+  // mokro po deszczu: ciemniej i lekko chlodniej (droga i trawa)
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.7, 0.78), uWet);`,
         );
     };
     m.customProgramCacheKey = () => "smooth-atlas";
@@ -181,6 +191,13 @@ export class World {
     for (let i = from; i <= to; i++) if (!this.chunks.has(i)) missing.push(i);
     missing.sort((a, b) => Math.abs(a - ci) - Math.abs(b - ci));
     for (const i of immediate ? missing : missing.slice(0, 1)) this.addChunk(i);
+  }
+
+  /** Pogoda: wiatr jako wektor swiata XZ [m/s] (wzmacnia kolysanie roslin) i mokro 0..1. */
+  setWeather(windX: number, windZ: number, wet: number) {
+    this.windVec.value.set(windX, windZ);
+    this.windAmp.value = Math.min(3, Math.hypot(windX, windZ) * 0.7);
+    this.wet.value = wet;
   }
 
   /** Liczba zywych kawalkow (do testow i diagnostyki). */
