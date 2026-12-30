@@ -13,6 +13,7 @@ import { MeshBuilder } from "./builder";
 import { CHUNK, fieldTile, planChunk } from "./layout";
 import { QUALITY, type QualityLevel } from "./quality";
 import { PLOTS_END, PLOTS_GATE_S, WATER_BODIES, groundHeight, rightVector, urbanWeight, waterLevel, worldPos, type WaterBody } from "./placement";
+import { buildTufts } from "./vegetation";
 import { buildCarGeometry, emitItem, type EmitCtx, type SignReq } from "./props";
 import { TILE, atlasTexture, signTexture, tileRect, type SignStyle } from "./textures";
 
@@ -52,6 +53,9 @@ const hash2 = (a: number, b: number) => {
   const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
+
+const GRASS_TILES = new Set<number>([TILE.GRASS, TILE.GRASS2, TILE.TUFTS, TILE.MEADOW, TILE.VERGE]);
+const CROP_TILES = new Set<number>([TILE.WHEAT, TILE.RAPE, TILE.POTATO, TILE.PLOWED, TILE.STUBBLE]);
 
 /** Wartosc aSway oznaczajaca wode (przewijane uv zamiast kolysania). */
 const WATER_FLAG = 100;
@@ -368,6 +372,14 @@ export class World {
       chunk.group.add(props);
       chunk.disposables.push(geo);
     }
+    // trawa i kwiaty przy drodze (osobna siatka: nie rzuca cieni, ma wlasne zasiegi gestosci)
+    const tufts = buildTufts(this.track, index, s0, s1, QUALITY[this.quality].tufts);
+    if (tufts) {
+      const tm = new THREE.Mesh(tufts, this.atlasMat);
+      tm.receiveShadow = this.shadows;
+      chunk.group.add(tm);
+      chunk.disposables.push(tufts);
+    }
     chunk.chimneys = ctx.chimneys;
     for (const w of ctx.windmills) this.addWindmillBlades(chunk, w);
     for (const sg of ctx.signs) this.sign(chunk, sg);
@@ -486,7 +498,25 @@ export class World {
           nrm[o * 3 + 2] = nodeN[k * 3 + 2];
           // jasnosc per wezel (nie per pole): sasiednie pola plynnie przechodza w siebie
           const nb = road ? br : 0.9 + hash2((s0 + row * ROW) * 0.37, (k % COLS) * 1.7) * 0.2;
-          col[o * 3] = col[o * 3 + 1] = col[o * 3 + 2] = nb;
+          // zielen: gladkie plamy cieplejsze/chlodniejsze (szum ciagly po wezlach, wiec bez szwow);
+          // uprawy: kazde pole (kratka 64x30 m) ma wlasny odcien, wiec sasiednie lany sie od siebie roznia
+          let tr = 1;
+          let tg = 1;
+          let tb = 1;
+          if (GRASS_TILES.has(tile)) {
+            const nz = Math.sin(pl[k] * 0.06 + (s0 + row * ROW) * 0.017) * 0.5 + Math.sin(pl[k] * 0.021 - (s0 + row * ROW) * 0.041 + 2) * 0.5;
+            tr = 1 + nz * 0.09;
+            tg = 1 + nz * 0.025 - 0.02;
+            tb = 1 - nz * 0.14;
+          } else if (CROP_TILES.has(tile)) {
+            const hv = hash2(Math.floor(sc / 64) + (lc < 0 ? 311 : 0), Math.floor(Math.abs(lc) / 30) + 5);
+            tr = 0.92 + hv * 0.16;
+            tg = 0.94 + hv * 0.1;
+            tb = 0.92 + (1 - hv) * 0.1;
+          }
+          col[o * 3] = nb * tr;
+          col[o * 3 + 1] = nb * tg;
+          col[o * 3 + 2] = nb * tb;
           if (road) {
             uv[o * 2] = jj;
             uv[o * 2 + 1] = (s0 + row * ROW - s0) / 8;

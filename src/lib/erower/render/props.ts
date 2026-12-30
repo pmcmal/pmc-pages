@@ -33,8 +33,8 @@ export interface EmitCtx {
 
 const SHOP_SIGN: SignStyle = { bg: "#c8372d", fg: "#fff6d8" };
 
-const WALLS = [0xf2e8cc, 0xe8c890, 0xc8d8e4, 0xe4c8b8, 0xf0ece0, 0xcfe0b0, 0xe8bfa0, 0xd8d4f0];
-const ROOFS = [0xb5532f, 0x8c3f2e, 0x5a6270, 0x7a4a3a, 0xa86a3a];
+const WALLS = [0xf2e8cc, 0xe8c890, 0xc8d8e4, 0xe4c8b8, 0xf0ece0, 0xcfe0b0, 0xe8bfa0, 0xd8d4f0, 0xf6d9a8, 0xf3c6b0, 0xbfe0d0, 0xf0e2a0];
+const ROOFS = [0xb5532f, 0x8c3f2e, 0x5a6270, 0x7a4a3a, 0xa86a3a, 0x3f4650, 0xc26038];
 const SHEETS = [0x8a8e8a, 0x6f7a72, 0x9a5a3a, 0x4a6a8a, 0x3f6a4a];
 const CAR_COLORS = [0xb82a2a, 0x2a4a9a, 0xe8e4d8, 0x2a2a2e, 0x7a7e84, 0x2f7a4a, 0xd8a82a, 0x8a3a8a];
 const FOLIAGE = [0x4f8a2f, 0x5f9a35, 0x6fa83c, 0x3f7a2a, 0x58903a];
@@ -134,6 +134,25 @@ function windowPanel(p: Pad, lx: number, ly: number, lz: number, w: number, h: n
   p.panel(lx, ly, lz, w, h, 0xffffff, { rot });
 }
 
+/** Rama okna (4 listwy) + parapet na scianie o normalnej lokalnego +Z (axis "z") lub +X (axis "x"). */
+function windowFrame(p: Pad, axis: "z" | "x", off: number, along: number, ly: number, w: number, h: number, color = 0xf6f2e6) {
+  const t = 0.07;
+  const out = 0.05;
+  p.tex(TILE.WHITE);
+  const bx = (a: number, y: number, sa: number, sy: number) => {
+    if (axis === "z") p.box(along + a, ly + y, off + out / 2, sa, sy, 0.1, color);
+    else p.box(off + out / 2, ly + y, along + a, 0.1, sy, sa, color);
+  };
+  bx(0, h / 2, w + t * 2, t); // nadproze
+  bx(0, -h / 2, w + t * 2, t); // dolna listwa
+  bx(-w / 2, 0, t, h);
+  bx(w / 2, 0, t, h);
+  bx(0, 0, t * 0.7, h); // szprosa
+  // parapet wysuniety
+  if (axis === "z") p.box(along, ly - h / 2 - 0.06, off + 0.1, w + 0.3, 0.06, 0.22, 0xd8d2c4);
+  else p.box(off + 0.1, ly - h / 2 - 0.06, along, 0.22, 0.06, w + 0.3, 0xd8d2c4);
+}
+
 function carBody(p: Pad, color: number, kind: number) {
   const long = kind > 0.66 ? 4.5 : 3.9;
   const cz = kind > 0.66 ? -0.1 : -0.25;
@@ -169,11 +188,38 @@ type Prof = ReadonlyArray<readonly [number, number, number?]>;
 function crown(p: Pad, prof: Prof, sides: number, color: number, tile: number, sc: number, sway: number) {
   p.b.sway = sway;
   p.tex(tile, 3, 3);
-  p.lathe(0, 0, 0, prof.map(([r, y, c]) => [r * sc, y * sc, c] as const), sides, color);
+  // trzy tony: spod cien (ciemniej, chlodniej), srodek kolor bazowy, wierzch nasloneczniony (jasniej, cieplej)
+  let yMin = Infinity;
+  let yMax = -Infinity;
+  for (const [, y] of prof) {
+    yMin = Math.min(yMin, y);
+    yMax = Math.max(yMax, y);
+  }
+  const span = Math.max(1e-6, yMax - yMin);
+  p.lathe(
+    0,
+    0,
+    0,
+    prof.map(([r, y, c]) => [r * sc, y * sc, c ?? tone(color, (y - yMin) / span)] as const),
+    sides,
+    color,
+  );
   p.b.sway = 0;
 }
 
+/** Ton korony wg wysokosci (0 = spod, 1 = czubek): ciemny spod, jasny i cieply wierzch. */
+function tone(color: number, t: number) {
+  const f = 0.68 + t * 0.55;
+  const c = shadeHex(color, f);
+  // wierzch lekko zolknie (swiatlo slonca), spod lekko niebieski (refleks nieba)
+  const r = Math.min(255, ((c >> 16) & 255) + Math.round(t * t * 14));
+  const g = (c >> 8) & 255;
+  const b = Math.max(0, (c & 255) - Math.round(t * 10) + Math.round((1 - t) * 6));
+  return (r << 16) | (g << 8) | b;
+}
+
 const OAK: Prof = [[0.01, 1.5], [1.7, 1.9], [2.35, 3.0], [2.1, 4.3], [1.1, 5.3], [0.01, 5.8]];
+const OAK_LOBE: Prof = [[0.01, 0], [2.0, 0.3], [2.6, 1.5], [1.6, 2.9], [0.01, 3.4]];
 const SPRUCE: Prof = [[0.01, 7.2], [1.0, 5.4], [0.55, 5.45], [1.6, 3.4], [0.9, 3.45], [2.1, 1.2]];
 const BIRCH_CROWN: Prof = [[0.01, 2.6], [1.1, 3.1], [1.5, 4.4], [0.9, 5.7], [0.01, 6.3]];
 const WILLOW: Prof = [[2.7, 0.6], [2.9, 1.8], [2.3, 3.2], [1.0, 3.9], [0.01, 4.1]];
@@ -187,7 +233,14 @@ function tree(p: Pad, it: Item) {
     case "oak":
       p.tex(TILE.BARK, 2, 2);
       p.prism(0, 0, 0, 0.3 * sc, 0.2 * sc, 2.4 * sc, 5, 0x5a4030);
-      crown(p, OAK, 6, green, TILE.LEAF, sc, 1);
+      crown(p, OAK, 7, green, TILE.LEAF, sc, 1);
+      // dwa boczne klastry liscia o innym odcieniu: korona nie jest jedna bania
+      for (const [ox, oz, k] of [[1.5, 0.6, 0.5], [-1.2, -0.9, 0.42]] as const) {
+        p.b.sway = 1;
+        p.tex(TILE.LEAF, 3, 3);
+        p.lathe(ox * sc, 2.4 * sc, oz * sc, OAK_LOBE.map(([r, y]) => [r * k * sc, y * k * sc, tone(shadeHex(green, 0.95 + it.b * 0.2), y / 3)] as const), 6, green);
+        p.b.sway = 0;
+      }
       break;
     case "spruce":
       p.tex(TILE.BARK, 2, 2);
@@ -255,7 +308,15 @@ function house(p: Pad, it: Item, ctx: EmitCtx) {
   p.box(0, -0.4, 0, w + 0.15, 1.3, d + 0.15, 0x8a867c);
   p.tex(wallTile, 4, 3.2);
   p.box(0, h / 2 + 0.25, 0, w, h - 0.5, d, wallCol);
-  p.gable(0, h - 0.25, 0, w, d, rh, roofCol, roofTile, wallTile, wallCol);
+  p.gable(0, h - 0.25, 0, w, d, rh, roofCol, roofTile, wallTile, wallCol, 0.6);
+  // rynny pod okapem (ciemna listwa) i rury spustowe w rogach
+  p.tex(TILE.WHITE);
+  const gutter = shadeHex(roofCol, 0.55);
+  p.box(0, h - 0.33, d / 2 + 0.62, w + 1.2, 0.09, 0.1, gutter);
+  p.box(0, h - 0.33, -d / 2 - 0.62, w + 1.2, 0.09, 0.1, gutter);
+  p.box(-w / 2 - 0.05, h / 2, d / 2 + 0.05, 0.08, h - 0.2, 0.08, 0xcfcac0);
+  // wieniec cokolu (ciemniejszy pas przy ziemi)
+  p.box(0, 0.35, 0, w + 0.06, 0.55, d + 0.06, shadeHex(wallCol, 0.8));
   // komin (z dymem)
   p.tex(TILE.BRICK, 2, 2);
   p.box(w * 0.22, h + rh * 0.62, -d * 0.18, 0.7, 2.0, 0.7, 0xe0c8b8);
@@ -270,6 +331,23 @@ function house(p: Pad, it: Item, ctx: EmitCtx) {
   windowPanel(p, w * 0.2, 1.7 * sc, d / 2 + 0.03, 1.5 * sc, 1.2 * sc, it.c, 0);
   windowPanel(p, w / 2 + 0.03, 1.7 * sc, 0, 1.3 * sc, 1.2 * sc, it.b, Math.PI / 2);
   windowPanel(p, -w / 2 - 0.03, 1.7 * sc, 0, 1.3 * sc, 1.2 * sc, it.a, -Math.PI / 2);
+  windowFrame(p, "z", d / 2, w * 0.2, 1.7 * sc, 1.5 * sc, 1.2 * sc);
+  windowFrame(p, "x", w / 2, 0, 1.7 * sc, 1.3 * sc, 1.2 * sc);
+  windowFrame(p, "x", -w / 2 - 0.05, 0, 1.7 * sc, 1.3 * sc, 1.2 * sc);
+  // drugie okno z przodu i okienko na poddaszu w szczycie
+  windowPanel(p, -w * 0.4, 1.7 * sc, d / 2 + 0.03, 1.0 * sc, 1.2 * sc, it.b, 0);
+  windowFrame(p, "z", d / 2, -w * 0.4, 1.7 * sc, 1.0 * sc, 1.2 * sc);
+  // ganek: daszek na dwoch slupkach nad drzwiami, ocieplone obramowanie drzwi
+  p.tex(TILE.WHITE);
+  p.box(-w * 0.22, 2.35 * sc, d / 2 + 0.55, 1.9, 0.12, 1.2, shadeHex(roofCol, 0.9));
+  p.box(-w * 0.22 - 0.8, 1.15 * sc, d / 2 + 1.05, 0.1, 2.3 * sc, 0.1, 0xf2eee2);
+  p.box(-w * 0.22 + 0.8, 1.15 * sc, d / 2 + 1.05, 0.1, 2.3 * sc, 0.1, 0xf2eee2);
+  p.box(-w * 0.22, 1.05 * sc, d / 2 + 0.05, 1.2 * sc, 2.2 * sc, 0.08, 0xf2eee2);
+  if (it.c > 0.45) {
+    // okiennice przy froncie
+    p.box(w * 0.2 - 1.05 * sc, 1.7 * sc, d / 2 + 0.07, 0.4, 1.2 * sc, 0.05, 0x3f6a4a);
+    p.box(w * 0.2 + 1.05 * sc, 1.7 * sc, d / 2 + 0.07, 0.4, 1.2 * sc, 0.05, 0x3f6a4a);
+  }
   // ogrodek: plot ze sztachet z furtka, grzadka, kwiaty, skrzynka na listy
   if (it.n !== 1) {
     const fz = d / 2 + 4.2;

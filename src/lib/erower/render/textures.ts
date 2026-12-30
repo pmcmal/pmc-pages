@@ -224,15 +224,14 @@ function paintAtlas(): HTMLCanvasElement {
   tile(T.GRASS, (p) => {
     p.fill(0x5b9b3c);
     p.noise(0.16);
-    p.speck(0x4c8530, 40, 2);
-    p.speck(0x73b04a, 30);
+    p.speck(0x52893a, 16, 2);
+    p.speck(0x6aa846, 12);
   });
   tile(T.GRASS2, (p) => {
     p.fill(0x63a040);
     p.noise(0.14);
-    p.speck(0x528a34, 36, 2);
-    p.speck(0x80b850, 24);
-    p.speck(0x8a9a3c, 8, 2);
+    p.speck(0x58903a, 14, 2);
+    p.speck(0x76b04c, 10);
   });
   tile(T.TUFTS, (p) => {
     p.fill(0x57953a);
@@ -259,9 +258,8 @@ function paintAtlas(): HTMLCanvasElement {
       p.rect(x + 2, 0, 1, 32, 0xb89a3a);
       p.rect(x + 5, 0, 2, 32, 0xdcc060);
     }
-    p.noise(0.2);
-    p.speck(0xeed880, 30);
-    p.speck(0x8a7228, 20);
+    p.noise(0.12);
+    p.speck(0xe2cc70, 10);
   });
   tile(T.STUBBLE, (p) => {
     p.fill(0xcdb464);
@@ -282,8 +280,7 @@ function paintAtlas(): HTMLCanvasElement {
     p.fill(0xe8d020);
     p.noise(0.2);
     for (let x = 0; x < 32; x += 8) p.rect(x + 3, 0, 1, 32, 0x7aa028);
-    p.speck(0xf8ec5a, 40, 2);
-    p.speck(0xc0a810, 20);
+    p.speck(0xf2e44a, 14, 2);
   });
   tile(T.POTATO, (p) => {
     p.fill(0x5a3d25);
