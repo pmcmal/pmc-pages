@@ -3,9 +3,6 @@
 import { Suspense, lazy, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "@/i18n";
-import { SiteHomeButton } from "@/components/SiteHomeButton";
-import { SiteControls } from "@/components/SiteControls";
-import { PageFooter } from "@/components/PageFooter";
 import { useProjectPageTitle } from "@/hooks/use-page-title";
 import { createTrack } from "@/lib/erower/track";
 import { computeStats } from "@/lib/erower/sim/bike";
@@ -60,20 +57,17 @@ const ERower = () => {
     );
   }
 
+  // Garaz i wynik to pelnoekranowa "aplikacja": bez naglowka strony, stopki i opisu.
+  // Kolumna ma max 480 px (telefon), a w poziomie szeroka (dwa panele w Garage/RideResult).
+  // h1 zostaje sr-only dla czytnikow ekranu i SEO.
   return (
-    <div className="min-h-screen bg-gradient-to-b from-amber-50 to-orange-100 text-stone-900 dark:from-[#1d1812] dark:to-[#120f0b] dark:text-amber-50">
-      <SiteHomeButton />
-      <SiteControls />
-      <div className="container mx-auto max-w-5xl px-4 pb-8 pt-16">
-        <header className="mb-4">
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("projects.erower.title")}</h1>
-          <p className="mt-1 text-sm opacity-70">{t("projects.erower.description")}</p>
-        </header>
+    <div className="fixed inset-0 flex justify-center bg-[#0a150e]">
+      <h1 className="sr-only">{t("projects.erower.title")}</h1>
+      <div className="relative h-dvh w-full overflow-hidden portrait:max-w-[480px] landscape:max-w-[1100px]">
         {phase === "garage" && <Garage save={save} onChange={update} onStartRide={() => setPhase("ride")} />}
         {phase === "result" && summary && (
           <RideResult save={save} summary={summary} onChange={update} onContinue={() => setPhase("garage")} />
         )}
-        <PageFooter />
       </div>
     </div>
   );
