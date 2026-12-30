@@ -99,11 +99,19 @@ export interface BikeParts {
 
 const CRANK_R = 0.17;
 
+/** Jasniejszy odcien opony na bieznik (kolor wierzcholkow, wiec bez tekstury). */
+function shadeTread(c: number) {
+  const f = 1.7;
+  return (Math.min(255, Math.round(((c >> 16) & 255) * f) + 8) << 16) | (Math.min(255, Math.round(((c >> 8) & 255) * f) + 8) << 8) | Math.min(255, Math.round((c & 255) * f) + 8);
+}
+
 function wheelGeometry(R: number, tire: TireSpec, rearGear: boolean, hubMotor: number): THREE.BufferGeometry {
   const m = new Mesher();
   const tr = tire.tubeR;
   // opona: torus o osi x
-  m.add(new THREE.TorusGeometry(R - tr, tr, 6, 18).rotateY(Math.PI / 2), tire.color);
+  m.add(new THREE.TorusGeometry(R - tr, tr, 8, 28).rotateY(Math.PI / 2), tire.color);
+  // bieznik: wezszy, jasniejszy pas na czubku opony - kolo nie jest jednolita czarna obwarzanka
+  m.add(new THREE.TorusGeometry(R - tr * 0.02, tr * 0.55, 4, 28).rotateY(Math.PI / 2).scale(1, 1, 1), shadeTread(tire.color));
   if (tire.knobs) {
     // klocki bieznika: naprzemiennie z lewej i prawej strony, zeby profil byl zebaty
     const n = 22;
@@ -118,9 +126,9 @@ function wheelGeometry(R: number, tire: TireSpec, rearGear: boolean, hubMotor: n
   if (tire.stripe !== null) m.add(new THREE.TorusGeometry(R - tr, 0.006, 3, 18).rotateY(Math.PI / 2).translate(tr * 0.92, 0, 0), tire.stripe);
   // obreczy i szprychy
   const rimR = R - 2 * tr + 0.004;
-  m.add(new THREE.TorusGeometry(rimR, 0.012, 4, 18).rotateY(Math.PI / 2), 0xb9bcc2);
-  for (let k = 0; k < 6; k++) {
-    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (k * Math.PI) / 6);
+  m.add(new THREE.TorusGeometry(rimR, 0.012, 5, 28).rotateY(Math.PI / 2), 0xb9bcc2);
+  for (let k = 0; k < 9; k++) {
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (k * Math.PI) / 9);
     m.add(new THREE.BoxGeometry(1, 1, 1), 0x9ea2a9, new THREE.Matrix4().compose(new THREE.Vector3(0, 0, 0), q, new THREE.Vector3(0.006, 2 * rimR, 0.006)));
   }
   m.cylX(0, 0, 0, 0.03, 0.1, 0x8a8e96);

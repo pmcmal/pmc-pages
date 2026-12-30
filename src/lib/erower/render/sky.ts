@@ -39,6 +39,7 @@ void main() {
   // poswiata slonca: szeroka cieplo-pomaranczowa i waski jasny rdzen
   col += vec3(1.0, 0.7, 0.4) * pow(sd, 5.0) * 0.28 * (1.0 - y * 0.5);
   col += vec3(1.0, 0.85, 0.6) * pow(sd, 40.0) * 0.55;
+  col += vec3(1.0, 0.78, 0.5) * pow(sd, 400.0) * 0.5; // waski blask wokol tarczy
   // miekkie chmury: ciagly szum, szerokie przejscie krawedzi (bez kwantyzacji)
   if (d.y > 0.02) {
     vec2 p = d.xz / (d.y + 0.12) * 1.5 + vec2(uTime * 0.012, 0.0);
@@ -51,6 +52,15 @@ void main() {
     float fade = smoothstep(0.02, 0.22, d.y); // przy horyzoncie chmury gina w mgle
     col = mix(col, cloud, cover * fade * 0.9);
   }
+  // wysokie cirrusy: rozciagniete cienkie pasma, bardzo delikatne, tez zgasaja przy horyzoncie
+  if (d.y > 0.12) {
+    vec2 q = d.xz / (d.y + 0.25) * vec2(0.7, 2.6) + vec2(uTime * 0.006, 3.0);
+    float ci = vnoise(q * 2.0) * 0.6 + vnoise(q * 5.0) * 0.4;
+    float cir = smoothstep(0.52, 0.8, ci) * smoothstep(0.12, 0.35, d.y) * 0.28;
+    col = mix(col, vec3(1.0, 0.97, 0.92), cir);
+  }
+  // mgielka przy horyzoncie: gladkie przejscie w kolor mgly, zeby dal nie mial ostrej krawedzi
+  col = mix(col, uHorizon, (1.0 - smoothstep(0.0, 0.07, y)) * 0.6);
   // tarcza slonca z miekkim brzegiem
   col = mix(col, vec3(1.0, 0.97, 0.85), smoothstep(0.9975, 0.9992, sd));
   gl_FragColor = vec4(col, 1.0);

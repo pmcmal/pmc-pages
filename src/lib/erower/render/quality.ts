@@ -9,12 +9,16 @@ export interface QualitySettings {
   range: number;
   /** Mnoznik gestosci drzew. */
   trees: number;
+  /** Rozmiar mapy cieni slonca [px]; 0 = bez cieni (zostaje plama pod rowerem). */
+  shadowMap: number;
+  /** Mnoznik gestosci kepek trawy i kwiatow przy drodze (0 = wylaczone). */
+  tufts: number;
 }
 
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
-  low: { maxDpr: 1, range: 280, trees: 0.45 },
-  medium: { maxDpr: 1.5, range: 460, trees: 0.8 },
-  high: { maxDpr: 2, range: 680, trees: 1.1 },
+  low: { maxDpr: 1, range: 280, trees: 0.45, shadowMap: 0, tufts: 0.35 },
+  medium: { maxDpr: 1.5, range: 460, trees: 0.8, shadowMap: 1024, tufts: 0.8 },
+  high: { maxDpr: 2, range: 680, trees: 1.1, shadowMap: 2048, tufts: 1 },
 };
 
 export const QUALITY_ORDER: readonly QualityLevel[] = ["low", "medium", "high"];

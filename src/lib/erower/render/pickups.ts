@@ -6,6 +6,7 @@ import * as THREE from "three";
 import type { Track } from "../track";
 import type { TrackCoin, TrackDelivery, TrackParcel } from "../types";
 import type { PickupProgress } from "../sim/ride";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MeshBuilder } from "./builder";
 import { worldPos } from "./placement";
 
@@ -25,6 +26,19 @@ const GREEN = new THREE.Color(0x5dffa6);
 const AMBER = new THREE.Color(0xffc060);
 const AMBER_DIM = new THREE.Color(0xffc060).multiplyScalar(0.45);
 
+function paintGeo(g: THREE.BufferGeometry, hex: number) {
+  g.deleteAttribute("uv");
+  const c = new THREE.Color(hex);
+  const arr = new Float32Array(g.getAttribute("position").count * 3);
+  for (let i = 0; i < arr.length; i += 3) {
+    arr[i] = c.r;
+    arr[i + 1] = c.g;
+    arr[i + 2] = c.b;
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+  return g;
+}
+
 interface Pop {
   x: number;
   y: number;
@@ -35,6 +49,8 @@ interface Pop {
 export class Pickups {
   readonly group = new THREE.Group();
   private readonly coins: THREE.InstancedMesh;
+  /** Miekka zlota poswiata wokol monety: widac ja z daleka, zanim moneta jest czytelna. */
+  private readonly halo: THREE.InstancedMesh;
   private readonly parcels: THREE.InstancedMesh;
   private readonly ringDisc: THREE.InstancedMesh;
   private readonly ringEdge: THREE.InstancedMesh;
@@ -74,7 +90,12 @@ export class Pickups {
     // moneta: moneta stoi na krawedzi (os dysku wzdluz Z), wiruje wokol Y
     const coinGeo = new THREE.CylinderGeometry(0.6, 0.6, 0.14, 12);
     coinGeo.rotateX(Math.PI / 2);
-    this.coins = mk(coinGeo, new THREE.MeshLambertMaterial({ color: GOLD, emissive: 0x9a6a00 }), MAX_COINS + MAX_POPS);
+    // obrzeze jako osobny, jasniejszy walec (kolory wierzcholkow): moneta ma wyrazny kontur, nie plaska plame
+    const rimGeo = new THREE.TorusGeometry(0.6, 0.07, 6, 16);
+    const mergedCoin = mergeGeometries([coinGeo.toNonIndexed(), rimGeo.toNonIndexed()].map((g, i) => paintGeo(g, i === 0 ? GOLD : 0xfff0a0)), false)!;
+    this.coins = mk(mergedCoin, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xc88a10, emissiveIntensity: 0.9 }), MAX_COINS + MAX_POPS);
+    const haloMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.halo = mk(new THREE.SphereGeometry(1, 10, 8), haloMat, MAX_COINS);
 
     // paczka: karton + jasna tasma (kolory wierzcholkow, jedna siatka)
     const pb = new MeshBuilder();
@@ -87,13 +108,13 @@ export class Pickups {
     // punkt dostawy: dysk + obrys na ziemi, przezroczysty walec swiatla, skrzynka, strzalka
     const discGeo = new THREE.CircleGeometry(1, 36);
     discGeo.rotateX(-Math.PI / 2);
-    const edgeGeo = new THREE.RingGeometry(0.8, 1, 40);
+    const edgeGeo = new THREE.RingGeometry(0.72, 1, 40);
     edgeGeo.rotateX(-Math.PI / 2);
     const glow = (opacity: number, side: THREE.Side = THREE.FrontSide) =>
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity, depthWrite: false, side });
-    this.ringDisc = mk(discGeo, glow(0.34), MAX_DELIVERIES);
+    this.ringDisc = mk(discGeo, glow(0.45), MAX_DELIVERIES);
     this.ringEdge = mk(edgeGeo, glow(0.95), MAX_DELIVERIES);
-    this.beam = mk(new THREE.CylinderGeometry(1, 1, 5, 28, 1, true), glow(0.3, THREE.DoubleSide), MAX_DELIVERIES);
+    this.beam = mk(new THREE.CylinderGeometry(1, 1, 7, 28, 1, true), glow(0.4, THREE.DoubleSide), MAX_DELIVERIES);
 
     const mb = new MeshBuilder();
     mb.box(0, 0.45, 0, 0.12, 0.9, 0.12, 0, 0x6b4a2b); // slupek
@@ -146,8 +167,13 @@ export class Pickups {
         continue;
       }
       const p = worldPos(t, c.s, c.lateral);
-      place(this.coins, n++, p.x, p.y + 0.9 + Math.sin(time * 3 + c.id) * 0.05, p.z, time * 3.2 + c.id * 0.7, 1);
+      const cy = p.y + 1.0 + Math.sin(time * 3 + c.id) * 0.06;
+      place(this.coins, n, p.x, cy, p.z, time * 3.2 + c.id * 0.7, 1.4);
+      // poswiata pulsuje (migotanie), zeby moneta "iskrzyla"
+      place(this.halo, n, p.x, cy, p.z, 0, 1.55 + Math.sin(time * 5 + c.id * 1.7) * 0.25);
+      n++;
     }
+    const coinsOnly = n;
     // "pop": rozblysk (rosnie i znika) w miejscu zebranej monety
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const pop = this.pops[i];
@@ -157,10 +183,12 @@ export class Pickups {
         continue;
       }
       const k = pop.t / POP_TIME;
-      place(this.coins, n++, pop.x, pop.y + k * 0.7, pop.z, time * 14, (1 + k * 1.1) * (1 - k * k));
+      place(this.coins, n++, pop.x, pop.y + k * 0.7, pop.z, time * 14, 1.4 * (1 + k * 1.1) * (1 - k * k));
     }
     this.coins.count = n;
     this.coins.instanceMatrix.needsUpdate = true;
+    this.halo.count = coinsOnly;
+    this.halo.instanceMatrix.needsUpdate = true;
     if (this.popped.size > 400) this.popped.clear(); // zbior tylko do wykrywania nowych zebran
 
     // paczki
@@ -189,7 +217,7 @@ export class Pickups {
       this.ringDisc.setColorAt(n, col);
       this.ringEdge.setColorAt(n, col);
       sv.set(d.radius * pulse, carrying && !done ? 1 : 0.2, d.radius * pulse);
-      place(this.beam, n, p.x, p.y + (carrying && !done ? 2.5 : 0.5), p.z, 0, sv);
+      place(this.beam, n, p.x, p.y + (carrying && !done ? 3.5 : 0.5), p.z, 0, sv);
       this.beam.setColorAt(n, col);
       // skrzynka dalej od drogi, po tej samej stronie, zwrocona otworem do jezdni
       const mp = worldPos(t, d.s, d.side * (Math.abs(d.lateral) + d.radius + 0.9));
@@ -209,6 +237,6 @@ export class Pickups {
 
   dispose() {
     for (const d of this.disposables) d.dispose();
-    for (const im of [this.coins, this.parcels, this.ringDisc, this.ringEdge, this.beam, this.mailbox, this.arrow]) im.dispose();
+    for (const im of [this.coins, this.halo, this.parcels, this.ringDisc, this.ringEdge, this.beam, this.mailbox, this.arrow]) im.dispose();
   }
 }

@@ -13,6 +13,8 @@ import { MeshBuilder } from "./builder";
 import { CHUNK, fieldTile, planChunk } from "./layout";
 import { QUALITY, type QualityLevel } from "./quality";
 import { PLOTS_END, PLOTS_GATE_S, WATER_BODIES, groundHeight, rightVector, urbanWeight, waterLevel, worldPos, type WaterBody } from "./placement";
+import { buildTufts } from "./vegetation";
+import { buildWaterGeometry, createWaterMaterial } from "./water";
 import { buildCarGeometry, emitItem, type EmitCtx, type SignReq } from "./props";
 import { TILE, atlasTexture, signTexture, tileRect, type SignStyle } from "./textures";
 
@@ -39,6 +41,11 @@ interface Chunk {
   disposables: Array<{ dispose(): void }>;
   /** Lopaty wiatraka z tego kawalka (obracane w animate). */
   blades: THREE.Object3D[];
+  /** Siatka rekwizytow (rzuca cienie, gdy jest blisko gracza). */
+  props: THREE.Mesh | null;
+  /** Zakres s kawalka (do wyboru kawalkow rzucajacych cien). */
+  s0: number;
+  s1: number;
   /** Wierzcholki kominow (dym). */
   chimneys: Array<[number, number, number]>;
 }
@@ -47,6 +54,9 @@ const hash2 = (a: number, b: number) => {
   const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return x - Math.floor(x);
 };
+
+const GRASS_TILES = new Set<number>([TILE.GRASS, TILE.GRASS2, TILE.TUFTS, TILE.MEADOW, TILE.VERGE]);
+const CROP_TILES = new Set<number>([TILE.WHEAT, TILE.RAPE, TILE.POTATO, TILE.PLOWED, TILE.STUBBLE]);
 
 /** Wartosc aSway oznaczajaca wode (przewijane uv zamiast kolysania). */
 const WATER_FLAG = 100;
@@ -68,6 +78,10 @@ export class World {
   private readonly signMaterials = new Map<string, THREE.MeshBasicMaterial>();
   private readonly atlasMat: THREE.MeshLambertMaterial;
   private readonly smokeMat: THREE.MeshLambertMaterial;
+  /** Material cieni: te same kafelki/alfa i kolysanie co atlas, inaczej cien trawy bylby pelnym kwadratem. */
+  private readonly depthMat: THREE.MeshDepthMaterial;
+  private shadows = false;
+  private readonly waterMat: THREE.ShaderMaterial;
   private readonly wireMat = new THREE.LineBasicMaterial({ color: 0x20232a });
 
   // ruch: ptaki, dym z kominow, samochody z naprzeciwka
@@ -87,6 +101,10 @@ export class World {
     this.names = opts.placeNames;
     this.quality = opts.quality;
     this.atlasMat = this.makeAtlasMaterial();
+    this.waterMat = createWaterMaterial(this.time);
+    this.depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: this.atlas, alphaTest: 0.5 });
+    this.depthMat.onBeforeCompile = (shader, renderer) => this.atlasMat.onBeforeCompile(shader, renderer);
+    this.depthMat.customProgramCacheKey = () => "smooth-atlas-depth";
     this.smokeMat = new THREE.MeshLambertMaterial({ color: 0xf4f1ec, transparent: true, opacity: 0.6, depthWrite: false });
     this.mrand = rng((opts.track.seed * 31 + 5) >>> 0);
 
@@ -167,6 +185,27 @@ export class World {
     };
     m.customProgramCacheKey = () => "smooth-atlas";
     return m;
+  }
+
+  /** Wlacza cienie: rekwizyty odbieraja je zawsze, a rzucaja tylko kawalki blisko gracza (shadowFocus). */
+  setShadows(on: boolean) {
+    this.shadows = on;
+    for (const c of this.chunks.values()) this.applyShadowFlags(c, this.lastShadowS);
+  }
+
+  private lastShadowS = 0;
+
+  /** Cien rzucaja tylko kawalki w oknie mapy cieni (okolo gracza), zeby nie rysowac calego swiata dwa razy. */
+  shadowFocus(s: number) {
+    this.lastShadowS = s;
+    if (!this.shadows) return;
+    for (const c of this.chunks.values()) this.applyShadowFlags(c, s);
+  }
+
+  private applyShadowFlags(c: Chunk, s: number) {
+    if (!c.props) return;
+    c.props.receiveShadow = this.shadows;
+    c.props.castShadow = this.shadows && c.s1 > s - 40 && c.s0 < s + 70;
   }
 
   setQuality(q: QualityLevel) {
@@ -297,7 +336,7 @@ export class World {
     this.atlas.dispose();
     for (const t of this.signTextures.values()) t.dispose();
     for (const m of this.signMaterials.values()) m.dispose();
-    for (const m of [this.atlasMat, this.smokeMat, this.wireMat]) m.dispose();
+    for (const m of [this.atlasMat, this.depthMat, this.waterMat, this.smokeMat, this.wireMat]) m.dispose();
     for (const g of [this.birdGeo, this.smokeGeo, ...this.carGeos]) g.dispose();
     this.birds.dispose();
     this.smoke.dispose();
@@ -323,11 +362,12 @@ export class World {
 
   private addChunk(index: number) {
     if (index * CHUNK > this.track.length) return;
-    const chunk: Chunk = { index, group: new THREE.Group(), disposables: [], blades: [], chimneys: [] };
+    const chunk: Chunk = { index, group: new THREE.Group(), disposables: [], blades: [], props: null, s0: index * CHUNK, s1: (index + 1) * CHUNK, chimneys: [] };
     const s0 = index * CHUNK;
     const s1 = Math.min(s0 + CHUNK, this.track.length);
 
     const terrain = this.buildTerrain(s0, s1);
+    terrain.receiveShadow = this.shadows;
     chunk.group.add(terrain);
     chunk.disposables.push(terrain.geometry);
     this.buildWater(chunk, s0, s1);
@@ -345,8 +385,20 @@ export class World {
     b.noBottom = true;
     const geo = b.build();
     if (geo) {
-      chunk.group.add(new THREE.Mesh(geo, this.atlasMat));
+      const props = new THREE.Mesh(geo, this.atlasMat);
+      props.customDepthMaterial = this.depthMat;
+      chunk.props = props;
+      this.applyShadowFlags(chunk, this.lastShadowS);
+      chunk.group.add(props);
       chunk.disposables.push(geo);
+    }
+    // trawa i kwiaty przy drodze (osobna siatka: nie rzuca cieni, ma wlasne zasiegi gestosci)
+    const tufts = buildTufts(this.track, index, s0, s1, QUALITY[this.quality].tufts);
+    if (tufts) {
+      const tm = new THREE.Mesh(tufts, this.atlasMat);
+      tm.receiveShadow = this.shadows;
+      chunk.group.add(tm);
+      chunk.disposables.push(tufts);
     }
     chunk.chimneys = ctx.chimneys;
     for (const w of ctx.windmills) this.addWindmillBlades(chunk, w);
@@ -466,7 +518,25 @@ export class World {
           nrm[o * 3 + 2] = nodeN[k * 3 + 2];
           // jasnosc per wezel (nie per pole): sasiednie pola plynnie przechodza w siebie
           const nb = road ? br : 0.9 + hash2((s0 + row * ROW) * 0.37, (k % COLS) * 1.7) * 0.2;
-          col[o * 3] = col[o * 3 + 1] = col[o * 3 + 2] = nb;
+          // zielen: gladkie plamy cieplejsze/chlodniejsze (szum ciagly po wezlach, wiec bez szwow);
+          // uprawy: kazde pole (kratka 64x30 m) ma wlasny odcien, wiec sasiednie lany sie od siebie roznia
+          let tr = 1;
+          let tg = 1;
+          let tb = 1;
+          if (GRASS_TILES.has(tile)) {
+            const nz = Math.sin(pl[k] * 0.06 + (s0 + row * ROW) * 0.017) * 0.5 + Math.sin(pl[k] * 0.021 - (s0 + row * ROW) * 0.041 + 2) * 0.5;
+            tr = 1 + nz * 0.09;
+            tg = 1 + nz * 0.025 - 0.02;
+            tb = 1 - nz * 0.14;
+          } else if (CROP_TILES.has(tile)) {
+            const hv = hash2(Math.floor(sc / 64) + (lc < 0 ? 311 : 0), Math.floor(Math.abs(lc) / 30) + 5);
+            tr = 0.92 + hv * 0.16;
+            tg = 0.94 + hv * 0.1;
+            tb = 0.92 + (1 - hv) * 0.1;
+          }
+          col[o * 3] = nb * tr;
+          col[o * 3 + 1] = nb * tg;
+          col[o * 3 + 2] = nb * tb;
           if (road) {
             uv[o * 2] = jj;
             uv[o * 2 + 1] = (s0 + row * ROW - s0) / 8;
@@ -500,47 +570,9 @@ export class World {
 
   private buildWater(chunk: Chunk, s0: number, s1: number) {
     for (const w of WATER_BODIES) {
-      const a = Math.max(s0, w.s - w.halfLength);
-      const b = Math.min(s1, w.s + w.halfLength);
-      if (b <= a) continue;
-      const y = waterLevel(this.track, w);
-      const n = Math.max(1, Math.ceil((b - a) / 25));
-      const color = new THREE.Color(w.color);
-      const r = tileRect(TILE.WATER);
-      const pos: number[] = [];
-      const colr: number[] = [];
-      const uvs: number[] = [];
-      const til: number[] = [];
-      const swy: number[] = [];
-      const vert = (s: number, l: number) => {
-        const p = worldPos(this.track, s, l);
-        pos.push(p.x, y, p.z);
-        colr.push(color.r, color.g, color.b);
-        uvs.push(l / 8, s / 8);
-        til.push(r.col, r.row, r.w, r.h);
-        swy.push(WATER_FLAG);
-      };
-      const l0 = w.nearLateral - 6;
-      const l1 = w.farLateral;
-      for (let i = 0; i < n; i++) {
-        const sa = a + ((b - a) * i) / n;
-        const sb = a + ((b - a) * (i + 1)) / n;
-        // dwa trojkaty skierowane w gore (ta sama kolejnosc co w terenie: lateral rosnie w prawo)
-        vert(sa, l0);
-        vert(sa, l1);
-        vert(sb, l0);
-        vert(sa, l1);
-        vert(sb, l1);
-        vert(sb, l0);
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute("color", new THREE.Float32BufferAttribute(colr, 3));
-      g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-      g.setAttribute("aTile", new THREE.Float32BufferAttribute(til, 4));
-      g.setAttribute("aSway", new THREE.Float32BufferAttribute(swy, 1));
-      g.computeVertexNormals();
-      chunk.group.add(new THREE.Mesh(g, this.atlasMat));
+      const g = buildWaterGeometry(this.track, w, s0, s1);
+      if (!g) continue;
+      chunk.group.add(new THREE.Mesh(g, this.waterMat));
       chunk.disposables.push(g);
     }
   }

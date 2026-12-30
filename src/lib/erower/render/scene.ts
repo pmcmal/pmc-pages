@@ -9,6 +9,7 @@ import { groundHeight, worldPos } from "./placement";
 import { createSky, type Sky } from "./sky";
 import { AUTO_WINDOW, QUALITY, chooseQuality, pixelRatioFor, type QualityLevel } from "./quality";
 import { createBikeModel, type BikeModel } from "./rider";
+import { SUN_DIR } from "./sun";
 import { getPickupProgress } from "../sim/ride";
 import { Pickups } from "./pickups";
 import { World } from "./world";
@@ -28,6 +29,7 @@ const CAM_SIDE = 0.35;
 const INTRO_HOLD = 1.2;
 const INTRO_END = 3.6;
 
+const UP_AXIS = new THREE.Vector3(0, 1, 0);
 const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -38,7 +40,10 @@ const FOG_COLOR = 0xf6dcb8;
 const FOG_COLOR_C = new THREE.Color(FOG_COLOR);
 /** Kolor mgly i horyzontu w deszczu (szary, chlodny) oraz sila zasnucia nieba. */
 const RAIN_FOG = new THREE.Color(0x98a2ad);
-const SUN_DIR = new THREE.Vector3(-0.5, 0.5, 0.7).normalize();
+// Cienie slonca: ortograficzny frustum ~ +-SHADOW_HALF m wokol punktu tuz przed rowerem.
+// Wezszy = ostrzejsze cienie przy tej samej mapie; 34 m obejmuje rower, drzewa i domy przy drodze.
+const SHADOW_HALF = 34;
+const SHADOW_AHEAD = 12;
 const ROUGHNESS: Record<string, number> = { asphalt: 0.25, gravel: 0.8, dirt: 1, grass: 1.4 };
 
 export interface SceneOptions {
@@ -75,10 +80,11 @@ export class RideScene {
   private readonly eventsView: EventsView;
   private readonly weather: Weather;
   private readonly hemi: THREE.HemisphereLight;
-  private readonly sunLight: THREE.DirectionalLight;
   private readonly fogColor = new THREE.Color(FOG_COLOR);
   /** Wygladzone zachmurzenie/mokro (szybko rosnie, wolno schnie). */
   private wet = 0;
+  private readonly sun: THREE.DirectionalLight;
+  private shadowsOn = false;
   private readonly track: Track;
   private readonly reducedMotion: boolean;
   private readonly onQualityChange?: (level: QualityLevel) => void;
@@ -114,6 +120,8 @@ export class RideScene {
     this.renderer.toneMappingExposure = 0.95;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(FOG_COLOR, 1);
+    // diagnostyka tylko w dev: liczba draw calli/trojkatow ostatniej klatki (zrzuty, pomiary)
+    if (import.meta.env.DEV) (window as unknown as { __erInfo?: unknown }).__erInfo = this.renderer.info;
 
     this.world = new World({ track: opts.track, placeNames: opts.placeNames, quality: this.level });
     this.scene.add(this.world.group);
@@ -123,18 +131,25 @@ export class RideScene {
     // Hemisphere: niebo z gory, cieplo odbite od ziemi z dolu - wypelnia cienie kolorem zamiast czerni.
     this.hemi = new THREE.HemisphereLight(0xbfdcff, 0xb9a066, 1.5);
     this.scene.add(this.hemi);
-    // Miekkie, cieple slonce. Prawdziwych map cieni nie uzywamy (koszt na telefonie),
-    // a rower ma pod soba cien-plame; cieniowanie bryl daje sam Lambert.
+    // Cieple slonce. Na medium/high rzuca prawdziwe, miekkie cienie (mapa podaza za rowerem, patrz
+    // updateShadow); na low zostaje tylko plama pod rowerem, a bryly cieniuje sam Lambert.
     const sun = new THREE.DirectionalLight(0xffe2b0, 2.3);
     sun.position.copy(SUN_DIR).multiplyScalar(100);
+    this.sun = sun;
     this.scene.add(sun);
-    this.sunLight = sun;
+    this.scene.add(sun.target);
 
     this.sky = createSky(SUN_DIR, new THREE.Color(FOG_COLOR));
     this.scene.add(this.sky.mesh);
 
     this.bike = createBikeModel(opts.build);
     this.scene.add(this.bike.group);
+    this.bike.group.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && o.name !== "blob") {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
 
     this.eventsView = new EventsView(opts.track);
     this.scene.add(this.eventsView.group);
@@ -160,7 +175,75 @@ export class RideScene {
   private applyQuality() {
     const q = QUALITY[this.level];
     this.scene.fog = new THREE.Fog(this.fogColor.clone(), q.range * 0.3, q.range * 0.97);
+    this.applyShadows(q.shadowMap);
   }
+
+  /** Wlacza/wylacza mape cieni i dobiera jej rozmiar; po zmianie trybu materialy trzeba przekompilowac. */
+  private applyShadows(size: number) {
+    const on = size > 0;
+    const sh = this.sun.shadow;
+    if (on && sh.mapSize.x !== size) {
+      sh.map?.dispose();
+      sh.map = null;
+      sh.mapSize.set(size, size);
+    }
+    if (on) {
+      const cam = sh.camera;
+      cam.left = -SHADOW_HALF;
+      cam.right = SHADOW_HALF;
+      cam.top = SHADOW_HALF;
+      cam.bottom = -SHADOW_HALF;
+      cam.near = 1;
+      cam.far = 260;
+      cam.updateProjectionMatrix();
+      // bias: normalBias usuwa "trad" na lagodnych zboczach terenu, maly bias - cienie przy samym obiekcie
+      sh.bias = -0.0004;
+      sh.normalBias = 0.05;
+      sh.radius = 2.2;
+    }
+    this.renderer.shadowMap.enabled = on;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.sun.castShadow = on;
+    // z cieniami wiecej kontrastu: slabsze swiatlo wypelniajace i mocniejsze slonce, zeby cien byl widoczny, a nie tylko "troche ciemniej"
+    this.hemi.intensity = on ? 1.15 : 1.5;
+    this.sun.intensity = on ? 2.9 : 2.3;
+    this.world.setShadows(on);
+    // plama pod rowerem tylko gdy nie ma prawdziwego cienia
+    const blob = this.bike.group.getObjectByName("blob");
+    if (blob) blob.visible = !on;
+    if (on !== this.shadowsOn) {
+      this.shadowsOn = on;
+      this.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(m)) m.forEach((x) => (x.needsUpdate = true));
+        else if (m) m.needsUpdate = true;
+      });
+    }
+  }
+
+  /**
+   * Przesuwa okno cieni za rowerem. Pozycja jest zaokraglona do teksela mapy w ukladzie swiatla,
+   * inaczej cienie "plyna" i migocza przy kazdym ruchu kamery.
+   */
+  private updateShadow(x: number, y: number, z: number, heading: number) {
+    if (!this.shadowsOn) return;
+    const tx = x + Math.sin(heading) * SHADOW_AHEAD;
+    const tz = z + Math.cos(heading) * SHADOW_AHEAD;
+    const texel = (SHADOW_HALF * 2) / this.sun.shadow.mapSize.x;
+    const dir = SUN_DIR;
+    const right = new THREE.Vector3().crossVectors(UP_AXIS, dir).normalize();
+    const up = new THREE.Vector3().crossVectors(dir, right).normalize();
+    const t = new THREE.Vector3(tx, y, tz);
+    const a = Math.round(t.dot(right) / texel) * texel;
+    const b = Math.round(t.dot(up) / texel) * texel;
+    const c = t.dot(dir);
+    t.copy(right).multiplyScalar(a).addScaledVector(up, b).addScaledVector(dir, c);
+    this.sun.target.position.copy(t);
+    this.sun.position.copy(t).addScaledVector(dir, 120);
+    this.sun.target.updateMatrixWorld();
+    this.world.shadowFocus(this.lastShadowS);
+  }
+  private lastShadowS = 0;
 
   resize(cssW: number, cssH: number) {
     this.cssW = cssW;
@@ -211,6 +294,8 @@ export class RideScene {
     this.pitch += (targetPitch - this.pitch) * Math.min(1, dt * 6);
 
     const heading = p.heading - this.yaw;
+    this.lastShadowS = state.s;
+    this.updateShadow(p.x, y, p.z, p.heading);
     this.bike.group.position.set(p.x, y, p.z);
     this.bike.group.rotation.set(-this.pitch, heading, state.lean * LEAN_SIGN, "YXZ");
     this.bike.update(state, input, dt);
@@ -279,8 +364,11 @@ export class RideScene {
     fog.far = range * 0.97 * (1 - 0.3 * w);
     this.renderer.setClearColor(this.fogColor, 1);
     this.sky.setWeather(Math.min(1, w * 1.1), this.fogColor);
-    this.hemi.intensity = 1.5 - 0.4 * w;
-    this.sunLight.intensity = 2.3 - 1.4 * w;
+    // bazowe natezenia zaleza od cieni (applyShadows): z mapa cieni slonce mocniej, hemisfera slabiej
+    const baseHemi = this.shadowsOn ? 1.15 : 1.5;
+    const baseSun = this.shadowsOn ? 2.9 : 2.3;
+    this.hemi.intensity = baseHemi * (1 - 0.27 * w);
+    this.sun.intensity = baseSun * (1 - 0.6 * w);
     const wx = Math.sin(heading) * wind;
     const wz = Math.cos(heading) * wind;
     this.world.setWeather(wx, wz, w);
