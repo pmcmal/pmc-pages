@@ -1,15 +1,13 @@
-// Scena jazdy: renderer w niskiej rozdzielczosci (bufor ~240-360 px wysokosci
-// skalowany przez CSS `image-rendering: pixelated`), niebo, swiat, rower i kamera.
+// Scena jazdy: renderer w pelnej rozdzielczosci urzadzenia (z limitem dpr per jakosc)
+// z antyaliasingiem, gladkie niebo, swiat, rower i kamera. Styl: gladki low-poly jak w grach mobilnych.
 // Pelne sprzatanie w dispose(): geometrie, materialy, tekstury, renderer.
 import * as THREE from "three";
 import { HEIGHT_EXAGGERATION } from "../scale";
 import type { Track } from "../track";
 import type { BikeBuild, RideInput, RideState } from "../types";
 import { groundHeight, worldPos } from "./placement";
-import { Ps1Post } from "./post";
-import { createPs1Uniforms } from "./ps1";
 import { createSky, type Sky } from "./sky";
-import { AUTO_WINDOW, QUALITY, chooseQuality, pixelFit, type QualityLevel } from "./quality";
+import { AUTO_WINDOW, QUALITY, chooseQuality, pixelRatioFor, type QualityLevel } from "./quality";
 import { createBikeModel, type BikeModel } from "./rider";
 import { World } from "./world";
 
@@ -32,9 +30,9 @@ const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-// Zlota godzina: slonce nisko, wiec mgla ma barwe cieplego horyzontu nieba (sky.ts).
-const FOG_COLOR = 0xeed6ae;
-const SUN_DIR = new THREE.Vector3(-0.55, 0.36, 0.75).normalize();
+// Cieple, jasne popoludnie: mgla ma barwe horyzontu nieba (sky.ts), wiec dal wtapia sie w niebo.
+const FOG_COLOR = 0xf6dcb8;
+const SUN_DIR = new THREE.Vector3(-0.5, 0.5, 0.7).normalize();
 const ROUGHNESS: Record<string, number> = { asphalt: 0.25, gravel: 0.8, dirt: 1, grass: 1.4 };
 
 export interface SceneOptions {
@@ -52,11 +50,9 @@ export class RideScene {
   readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(68, 16 / 9, 0.15, 1100);
-  private readonly uniforms = createPs1Uniforms();
   private readonly world: World;
   private readonly bike: BikeModel;
   private readonly sky: Sky;
-  private readonly post: Ps1Post;
   private readonly track: Track;
   private readonly reducedMotion: boolean;
   private readonly onQualityChange?: (level: QualityLevel) => void;
@@ -86,29 +82,28 @@ export class RideScene {
     this.level = opts.fixedQuality ?? "medium";
     this.autoDone = !!opts.fixedQuality;
 
-    this.renderer = new THREE.WebGLRenderer({ canvas: opts.canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(1);
+    this.renderer = new THREE.WebGLRenderer({ canvas: opts.canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+    // Neutralne mapowanie tonow (Khronos PBR Neutral): nie wyszarza nasyconych kolorow jak ACES, a jasne partie nie przepalaja sie.
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setClearColor(FOG_COLOR, 1);
 
-    this.world = new World({ track: opts.track, placeNames: opts.placeNames, uniforms: this.uniforms, quality: this.level });
+    this.world = new World({ track: opts.track, placeNames: opts.placeNames, quality: this.level });
     this.scene.add(this.world.group);
 
-    // Hemisphere: niebieskawa gora, brazowo-zielona ziemia (zamiast plaskiego ambientu).
-    // Lambert liczony per wierzcholek (Gouraud) daje autentyczny kontrast stron PS1.
-    this.scene.add(new THREE.HemisphereLight(0xa9c8ff, 0x8a7c4a, 1.45));
-    const sun = new THREE.DirectionalLight(0xffd496, 2.4);
+    // Hemisphere: niebo z gory, cieplo odbite od ziemi z dolu - wypelnia cienie kolorem zamiast czerni.
+    this.scene.add(new THREE.HemisphereLight(0xbfdcff, 0xb9a066, 1.5));
+    // Miekkie, cieple slonce. Prawdziwych map cieni nie uzywamy (koszt na telefonie),
+    // a rower ma pod soba cien-plame; cieniowanie bryl daje sam Lambert.
+    const sun = new THREE.DirectionalLight(0xffe2b0, 2.3);
     sun.position.copy(SUN_DIR).multiplyScalar(100);
     this.scene.add(sun);
-    // slabe, chlodne swiatlo odbite od nieba z przeciwnej strony: cienie sa niebieskawe, nie czarne
-    const fill = new THREE.DirectionalLight(0x8fa8e8, 0.5);
-    fill.position.set(-SUN_DIR.x, 0.2, -SUN_DIR.z).multiplyScalar(100);
-    this.scene.add(fill);
 
     this.sky = createSky(SUN_DIR, new THREE.Color(FOG_COLOR));
     this.scene.add(this.sky.mesh);
-    this.post = new Ps1Post(this.renderer);
 
-    this.bike = createBikeModel(opts.build, this.uniforms);
+    this.bike = createBikeModel(opts.build);
     this.scene.add(this.bike.group);
 
     this.applyQuality();
@@ -136,18 +131,16 @@ export class RideScene {
     this.cssW = cssW;
     this.cssH = cssH;
     const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
-    const { w, h, cssW: cw, cssH: ch } = pixelFit(cssW, cssH, this.level, dpr);
-    this.renderer.setSize(w, h, false);
-    this.post.setSize(w, h);
-    // canvas o rozmiarze = calkowita wielokrotnosc bufora, wysrodkowany (nadmiar obcina host)
+    // Bufor = rozmiar okna x dpr (z limitem), canvas wypelnia hosta przez CSS - bez skalowania calkowitego.
+    this.renderer.setPixelRatio(pixelRatioFor(this.level, dpr));
+    this.renderer.setSize(Math.max(2, cssW), Math.max(2, cssH), false);
     const st = this.renderer.domElement.style;
     st.position = "absolute";
-    st.width = `${cw}px`;
-    st.height = `${ch}px`;
-    st.left = `${(cssW - cw) / 2}px`;
-    st.top = `${(cssH - ch) / 2}px`;
-    this.uniforms.uGrid.value.set(w * 0.4, h * 0.4);
-    this.camera.aspect = w / h;
+    st.left = "0";
+    st.top = "0";
+    st.width = "100%";
+    st.height = "100%";
+    this.camera.aspect = Math.max(2, cssW) / Math.max(2, cssH);
     this.camera.updateProjectionMatrix();
   }
 
@@ -228,13 +221,13 @@ export class RideScene {
     this.sky.mesh.position.copy(this.camera.position);
     this.sky.update(this.time);
 
-    this.post.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
     this.sampleFps(dt);
   }
 
   /** Ponowne narysowanie ostatniej klatki (po zmianie rozmiaru w pauzie, gdy canvas sie wyczyscil). */
   redraw() {
-    this.post.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
   }
 
   /** Autodobor jakosci: pierwsze AUTO_WINDOW sekund (po rozgrzewce shaderow) liczymy czasy klatek. */
@@ -275,7 +268,6 @@ export class RideScene {
     this.world.dispose();
     this.bike.dispose();
     this.sky.dispose();
-    this.post.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }

@@ -118,8 +118,7 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
     const ctx: RideContext = { stats: st, track: tr };
 
     const canvas = document.createElement("canvas");
-    canvas.className = "block"; // rozmiar i polozenie ustawia RideScene (calkowite skalowanie)
-    canvas.style.imageRendering = "pixelated";
+    canvas.className = "block h-full w-full"; // wypelnia hosta; bufor i dpr ustawia RideScene
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", tRef.current("erower.ride.canvasLabel"));
     host.appendChild(canvas);

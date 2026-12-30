@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { QUALITY, chooseQuality, pixelFit } from "./quality";
+import { QUALITY, chooseQuality, pixelRatioFor } from "./quality";
 
 const frames = (ms: number, n = 120) => Array.from({ length: n }, () => ms);
 
@@ -21,32 +21,22 @@ describe("chooseQuality", () => {
   });
 });
 
-describe("pixelFit", () => {
-  it("skala jest calkowita, a bufor pokrywa okno", () => {
-    for (const [cw, ch, dpr] of [[1280, 720, 1], [1920, 1080, 1], [390, 844, 3], [1366, 768, 1.25], [800, 600, 2]] as const) {
-      for (const level of ["low", "medium", "high"] as const) {
-        const f = pixelFit(cw, ch, level, dpr);
-        expect(Number.isInteger(f.scale)).toBe(true);
-        expect(f.w * f.scale).toBeGreaterThanOrEqual(Math.floor(cw * dpr));
-        expect(f.h * f.scale).toBeGreaterThanOrEqual(Math.floor(ch * dpr));
-        expect(f.cssW).toBeCloseTo((f.w * f.scale) / dpr, 6);
-      }
-    }
+describe("pixelRatioFor", () => {
+  it("ogranicza dpr per poziom jakosci", () => {
+    expect(pixelRatioFor("low", 3)).toBe(1);
+    expect(pixelRatioFor("medium", 3)).toBe(1.5);
+    expect(pixelRatioFor("high", 3)).toBe(2);
   });
-  it("wysokosc bufora jest bliska celowi z poziomu jakosci", () => {
-    const f = pixelFit(1920, 1080, "medium");
-    expect(f.scale).toBe(3);
-    expect(f.h).toBe(QUALITY.medium.height);
-    expect(pixelFit(1920, 1080, "high").h).toBe(540) // 1080/450=2.4 -> skala 2;
+  it("nie podbija dpr ponad to, co ma urzadzenie", () => {
+    expect(pixelRatioFor("high", 1)).toBe(1);
+    expect(pixelRatioFor("medium", 1.25)).toBe(1.25);
   });
-  it("male okno nie dostaje wiekszego bufora niz ma pikseli", () => {
-    const f = pixelFit(200, 100, "high");
-    expect(f.h).toBe(100);
-    expect(f.scale).toBe(1);
+  it("zly dpr daje 1", () => {
+    expect(pixelRatioFor("high", 0)).toBe(1);
+    expect(pixelRatioFor("high", NaN)).toBe(1);
   });
-  it("wymiary sa dodatnie nawet dla zerowego okna", () => {
-    const s = pixelFit(0, 0, "low");
-    expect(s.w).toBeGreaterThan(0);
-    expect(s.h).toBeGreaterThan(0);
+  it("limity rosna z poziomem", () => {
+    expect(QUALITY.low.maxDpr).toBeLessThan(QUALITY.medium.maxDpr);
+    expect(QUALITY.medium.maxDpr).toBeLessThan(QUALITY.high.maxDpr);
   });
 });

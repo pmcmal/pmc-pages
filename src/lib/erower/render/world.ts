@@ -11,7 +11,6 @@ import { toGameKm } from "../scale";
 import { rng, type Track } from "../track";
 import { MeshBuilder } from "./builder";
 import { CHUNK, fieldTile, planChunk } from "./layout";
-import { applyPs1, type Ps1Uniforms } from "./ps1";
 import { QUALITY, type QualityLevel } from "./quality";
 import { PLOTS_END, PLOTS_GATE_S, WATER_BODIES, groundHeight, rightVector, urbanWeight, waterLevel, worldPos, type WaterBody } from "./placement";
 import { buildCarGeometry, emitItem, type EmitCtx, type SignReq } from "./props";
@@ -30,7 +29,6 @@ export interface WorldOptions {
   track: Track;
   /** Nazwy miejsc do tablic: klucze = id punktow kontrolnych + "plots" + "village". */
   placeNames: Record<string, string>;
-  uniforms: Ps1Uniforms;
   quality: QualityLevel;
 }
 
@@ -67,7 +65,6 @@ export class World {
   private readonly atlasMat: THREE.MeshLambertMaterial;
   private readonly smokeMat: THREE.MeshLambertMaterial;
   private readonly wireMat = new THREE.LineBasicMaterial({ color: 0x20232a });
-  private readonly uniforms: Ps1Uniforms;
 
   // ruch: ptaki, dym z kominow, samochody z naprzeciwka
   private readonly birds: THREE.InstancedMesh;
@@ -85,9 +82,8 @@ export class World {
     this.track = opts.track;
     this.names = opts.placeNames;
     this.quality = opts.quality;
-    this.uniforms = opts.uniforms;
     this.atlasMat = this.makeAtlasMaterial();
-    this.smokeMat = applyPs1(new THREE.MeshLambertMaterial({ color: 0xe4e2de, flatShading: true, transparent: true, opacity: 0.72, depthWrite: false }), opts.uniforms);
+    this.smokeMat = new THREE.MeshLambertMaterial({ color: 0xf4f1ec, transparent: true, opacity: 0.6, depthWrite: false });
     this.mrand = rng((opts.track.seed * 31 + 5) >>> 0);
 
     // ptaki: V z dwoch trojkatow, machanie = skala w pionie
@@ -117,8 +113,9 @@ export class World {
 
   /** Material atlasu: Lambert + kolory wierzcholkow + powtarzanie kafelka w shaderze + kolysanie/woda. */
   private makeAtlasMaterial() {
-    const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: this.atlas, flatShading: true, alphaTest: 0.5 });
-    applyPs1(m, this.uniforms);
+    // bez flatShading: teren dostaje gladkie normalne z siatki, a bryly (budynki, drzewa) sa
+    // zbudowane z trojkatow bez wspolnych wierzcholkow, wiec i tak maja fasetki tam, gdzie trzeba.
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: this.atlas, alphaTest: 0.5 });
     const prev = m.onBeforeCompile;
     const time = this.time;
     m.onBeforeCompile = (shader, renderer) => {
@@ -149,7 +146,8 @@ export class World {
           "#include <map_fragment>",
           () => `#ifdef USE_MAP
   // kafelek z atlasu 16x16 komorek: zawijanie w shaderze (fract), gradienty z nieucietego uv
-  vec2 tuv = clamp(fract(vMapUv), 0.002, 0.998);
+  // margines ~pol teksela: filtr liniowy nie zahacza o sasiedni kafelek atlasu
+  vec2 tuv = clamp(fract(vMapUv), 0.008, 0.992);
   vec2 aUv = vec2((vTile.x + tuv.x * vTile.z) / 16.0, 1.0 - (vTile.y + (1.0 - tuv.y) * vTile.w) / 16.0);
   vec2 cellUv = vTile.zw / 16.0;
   vec4 sampledDiffuseColor = textureGrad(map, aUv, dFdx(vMapUv) * cellUv * vec2(1.0, -1.0), dFdy(vMapUv) * cellUv * vec2(1.0, -1.0));
@@ -157,7 +155,7 @@ export class World {
 #endif`,
         );
     };
-    m.customProgramCacheKey = () => "ps1-atlas";
+    m.customProgramCacheKey = () => "smooth-atlas";
     return m;
   }
 
@@ -301,7 +299,6 @@ export class World {
       const tex = signTexture(text, sub, style);
       this.signTextures.set(key, tex);
       m = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
-      applyPs1(m, this.uniforms);
       this.signMaterials.set(key, m);
     }
     return m;
@@ -375,6 +372,33 @@ export class World {
     }
     const quads = (rows - 1) * (COLS - 1);
     const N = quads * 6;
+    // Gladkie normalne: usredniamy normalne trojkatow w kazdym wezle siatki. Dzieki temu
+    // pagorki maja miekkie cieniowanie zamiast fasetek (styl "mobilny low-poly", nie PS1).
+    const nrm = new Float32Array(N * 3);
+    const nodeN = new Float32Array(rows * COLS * 3);
+    const addTri = (ka: number, kb: number, kc: number) => {
+      const ux = px[kb] - px[ka], uy = py[kb] - py[ka], uz = pz[kb] - pz[ka];
+      const vx = px[kc] - px[ka], vy = py[kc] - py[ka], vz = pz[kc] - pz[ka];
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+      for (const k of [ka, kb, kc]) {
+        nodeN[k * 3] += x;
+        nodeN[k * 3 + 1] += y;
+        nodeN[k * 3 + 2] += z;
+      }
+    };
+    for (let i = 0; i < rows - 1; i++) {
+      for (let j = 0; j < COLS - 1; j++) {
+        const ka = i * COLS + j;
+        addTri(ka, ka + 1, ka + COLS);
+        addTri(ka + 1, ka + COLS + 1, ka + COLS);
+      }
+    }
+    for (let k = 0; k < rows * COLS; k++) {
+      const l = Math.hypot(nodeN[k * 3], nodeN[k * 3 + 1], nodeN[k * 3 + 2]) || 1;
+      nodeN[k * 3] /= l;
+      nodeN[k * 3 + 1] /= l;
+      nodeN[k * 3 + 2] /= l;
+    }
     const pos = new Float32Array(N * 3);
     const col = new Float32Array(N * 3);
     const uv = new Float32Array(N * 2);
@@ -420,7 +444,12 @@ export class World {
           pos[o * 3] = px[k];
           pos[o * 3 + 1] = py[k];
           pos[o * 3 + 2] = pz[k];
-          col[o * 3] = col[o * 3 + 1] = col[o * 3 + 2] = br;
+          nrm[o * 3] = nodeN[k * 3];
+          nrm[o * 3 + 1] = nodeN[k * 3 + 1];
+          nrm[o * 3 + 2] = nodeN[k * 3 + 2];
+          // jasnosc per wezel (nie per pole): sasiednie pola plynnie przechodza w siebie
+          const nb = road ? br : 0.9 + hash2((s0 + row * ROW) * 0.37, (k % COLS) * 1.7) * 0.2;
+          col[o * 3] = col[o * 3 + 1] = col[o * 3 + 2] = nb;
           if (road) {
             uv[o * 2] = jj;
             uv[o * 2 + 1] = (s0 + row * ROW - s0) / 8;
@@ -448,7 +477,7 @@ export class World {
     g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     g.setAttribute("aTile", new THREE.BufferAttribute(til, 4));
     g.setAttribute("aSway", new THREE.BufferAttribute(sway, 1));
-    g.computeVertexNormals();
+    g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
     return new THREE.Mesh(g, this.atlasMat);
   }
 

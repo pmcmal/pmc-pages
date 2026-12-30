@@ -3,7 +3,6 @@ import * as THREE from "three";
 import type { BikeBuild, Part, PartSlot, RideInput, RideState } from "../types";
 import { CATALOG, makePart } from "../sim/catalog";
 import { emptyBuild } from "../sim/economy";
-import { createPs1Uniforms } from "./ps1";
 import { ANKLE, createBikeModel, legIK } from "./rider";
 
 describe("legIK", () => {
@@ -32,7 +31,6 @@ describe("legIK", () => {
 });
 
 describe("createBikeModel", () => {
-  const uniforms = createPs1Uniforms();
   const buildOf = (ids: Record<string, string | null>): BikeBuild => {
     const b = emptyBuild() as Record<PartSlot, Part | null>;
     let i = 1;
@@ -52,7 +50,7 @@ describe("createBikeModel", () => {
         frame: frames[i % frames.length], motor: motors[i % motors.length], battery: bats[i % bats.length],
         controller: ctrls[i % ctrls.length], tires: tires[i % tires.length],
       });
-      const model = createBikeModel(build, uniforms);
+      const model = createBikeModel(build);
       model.update(state(), input, 1 / 60);
       expect(model.info!.triangles).toBeGreaterThan(500);
       expect(model.info!.triangles).toBeLessThan(4500);
@@ -62,13 +60,13 @@ describe("createBikeModel", () => {
   });
 
   it("pusty rower (bez czesci) tez sie buduje", () => {
-    const model = createBikeModel(buildOf({ frame: null, motor: null, battery: null, controller: null, tires: null }), uniforms);
+    const model = createBikeModel(buildOf({ frame: null, motor: null, battery: null, controller: null, tires: null }));
     model.update(state(), input, 1 / 60);
     model.dispose();
   });
 
   it("dispose zwalnia wszystkie geometrie i materialy", () => {
-    const model = createBikeModel(buildOf({ frame: "goral", motor: "hub250", battery: "pack36", controller: "ster22", tires: "terenowe" }), uniforms);
+    const model = createBikeModel(buildOf({ frame: "goral", motor: "hub250", battery: "pack36", controller: "ster22", tires: "terenowe" }));
     const disposed: string[] = [];
     let total = 0;
     const mats = new Set<THREE.Material>();
@@ -87,7 +85,7 @@ describe("createBikeModel", () => {
   });
 
   it("nogi trzymaja pedaly: kostka konczy sie przy pedale w kazdej fazie korby", () => {
-    const model = createBikeModel(buildOf({ frame: "trekking", motor: "hub250", battery: "pack36", controller: "ster22", tires: "trekkingowe" }), uniforms);
+    const model = createBikeModel(buildOf({ frame: "trekking", motor: "hub250", battery: "pack36", controller: "ster22", tires: "trekkingowe" }));
     const find = (name: string) => model.group.getObjectByName(name) as THREE.Mesh;
     for (let step = 0; step < 60; step++) {
       model.update(state(), input, 1 / 30);
@@ -104,7 +102,7 @@ describe("createBikeModel", () => {
   });
 
   it("bez pedalowania korba staje poziomo (pedaly na wysokosci suportu)", () => {
-    const model = createBikeModel(buildOf({ frame: "trekking", motor: null, battery: null, controller: null, tires: null }), uniforms);
+    const model = createBikeModel(buildOf({ frame: "trekking", motor: null, battery: null, controller: null, tires: null }));
     for (let i = 0; i < 40; i++) model.update(state(), input, 1 / 30);
     for (let i = 0; i < 120; i++) model.update(state(), { ...input, pedal: 0 }, 1 / 30);
     const crank = model.group.getObjectByName("crank") as THREE.Mesh;
@@ -114,7 +112,7 @@ describe("createBikeModel", () => {
   });
 
   it("przechyl w prawo (lean > 0) pochyla tulow w ta sama strone, a skret obraca glowe", () => {
-    const model = createBikeModel(buildOf({ frame: "trekking", motor: null, battery: null, controller: null, tires: null }), uniforms);
+    const model = createBikeModel(buildOf({ frame: "trekking", motor: null, battery: null, controller: null, tires: null }));
     for (let i = 0; i < 60; i++) model.update(state({ lean: 0.3 }), { ...input, steer: 1 }, 1 / 30);
     const torso = model.group.getObjectByName("torso")!.parent!;
     expect(torso.rotation.z).toBeGreaterThan(0.05);

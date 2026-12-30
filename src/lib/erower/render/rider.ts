@@ -7,7 +7,6 @@ import * as THREE from "three";
 import type { BikeBuild, RideInput, RideState } from "../types";
 import { Mesher, triCount } from "./bike-mesh";
 import { buildBikeParts, CRANK_LENGTH } from "./bike-build";
-import { applyPs1, type Ps1Uniforms } from "./ps1";
 
 const THIGH = 0.4;
 const SHIN = 0.42;
@@ -68,15 +67,13 @@ export interface BikeModel {
 const Y = new THREE.Vector3(0, 1, 0);
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-export function createBikeModel(build: BikeBuild, uniforms: Ps1Uniforms): BikeModel {
+export function createBikeModel(build: BikeBuild): BikeModel {
   const group = new THREE.Group();
   const geometries: THREE.BufferGeometry[] = [];
   // Jeden material z kolorami wierzcholkow dla calego modelu: mniej zmian stanu na telefonie.
-  const material = applyPs1(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), uniforms);
-  const shadowMat = applyPs1(
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    uniforms,
-  );
+  // Gladkie cieniowanie: modele sa niskopoligonowe, ale kolo/rura bez fasetek wygladaja lepiej na ostrym ekranie.
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   let drawCalls = 0;
   const keep = (g: THREE.BufferGeometry) => {
     geometries.push(g);
