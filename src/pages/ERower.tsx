@@ -8,6 +8,7 @@ import { createTrack } from "@/lib/erower/track";
 import { computeStats } from "@/lib/erower/sim/bike";
 import { loadSave, storeSave } from "@/lib/erower/sim/save";
 import { Garage } from "@/lib/erower/ui/Garage";
+import { RideLoading } from "@/lib/erower/ui/RideLoading";
 import { RideResult } from "@/lib/erower/ui/RideResult";
 import { rideI18n } from "@/lib/erower/i18n-ride";
 import * as garageModule from "@/lib/erower/i18n-garage";
@@ -50,7 +51,7 @@ const ERower = () => {
     return (
       <>
         <h1 className="sr-only">{t("projects.erower.title")}</h1>
-        <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1a1612] text-amber-100">…</div>}>
+        <Suspense fallback={<RideLoading />}>
           <RideView build={save.build} stats={stats} track={track} rideSeed={save.ridesCount} onFinish={finishRide} onQuit={() => setPhase("garage")} />
         </Suspense>
       </>

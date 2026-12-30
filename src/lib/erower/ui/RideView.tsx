@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUp, BatteryFull, CloudRain, Coins, FastForward, Flag, Minus, Package, Pause, Plus, Volume2, VolumeX, Wind, Zap } from "lucide-react";
 import { RideInputController } from "../input";
+import { preloadRideAssets } from "../render/assets";
 import { RideAudio, loadSoundEnabled, storeSoundEnabled } from "../render/audio";
 import type { QualityLevel } from "../render/quality";
 import { RideScene } from "../render/scene";
@@ -17,6 +18,7 @@ import { CARRY_LIMIT, DELIVERY_VALUE } from "../track-pickups";
 import type { Track } from "../track";
 import { loadTimeScale, nextTimeScale, storeTimeScale, type TimeScale } from "../time-scale";
 import type { BikeBuild, BikeStats, RideContext, RideState, RideSummary } from "../types";
+import { RideLoading } from "./RideLoading";
 
 export interface RideViewProps {
   build: BikeBuild;
@@ -31,6 +33,11 @@ export interface RideViewProps {
 const STEP = 1 / 60;
 const MAX_STEPS = 5;
 const HUD_INTERVAL = 110; // ms
+
+/** Dwie klatki przegladarki: tyle trzeba, zeby to, co ustawilismy, faktycznie trafilo na ekran. */
+const painted = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+/** Czas wygaszania ekranu ladowania (RideLoading: duration-500) z malym zapasem [ms]. */
+const FADE_MS = 550;
 
 const detectTouch = () =>
   typeof window !== "undefined" &&
@@ -92,6 +99,14 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
   const [portrait, setPortrait] = useState(false);
   const [timeScale, setTimeScaleState] = useState<TimeScale>(loadTimeScale);
   const timeScaleRef = useRef<TimeScale>(timeScale);
+  // ladowanie: ekran zaslania canvas, dopoki scena nie jest naprawde narysowana
+  const [progress, setProgress] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [veil, setVeil] = useState(true);
+  const [glLost, setGlLost] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // stan jazdy przezywa ponowne uruchomienie grafiki (przycisk po utracie kontekstu WebGL)
+  const rideRef = useRef<{ ctx: RideContext; state: RideState } | null>(null);
   const msgId = useRef(0);
   const lastMsg = useRef({ text: "", at: 0 });
   const msgTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
@@ -138,7 +153,7 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
     const host = hostRef.current;
     if (!host) return;
     const { build: b, stats: st, track: tr, rideSeed: seed } = propsRef.current;
-    const ctx: RideContext = { stats: st, track: tr, rideSeed: seed };
+    const ctx: RideContext = rideRef.current?.ctx ?? { stats: st, track: tr, rideSeed: seed };
 
     const canvas = document.createElement("canvas");
     canvas.className = "block h-full w-full"; // wypelnia hosta; bufor i dpr ustawia RideScene
@@ -150,23 +165,11 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
     // blokuje jakosc. Pozwala ogladac swiat (sklep, wiatrak, miasto) bez godzin jazdy.
     const dbg = import.meta.env.DEV ? new URLSearchParams(window.location.search) : null;
     const dbgQuality = dbg?.get("q");
-    let scene: RideScene;
-    try {
-      scene = new RideScene({
-        canvas,
-        track: tr,
-        build: b,
-        placeNames,
-        reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-        fixedQuality: dbgQuality === "low" || dbgQuality === "medium" || dbgQuality === "high" ? dbgQuality : undefined,
-        onQualityChange: setQuality,
-      });
-    } catch {
-      host.removeChild(canvas);
-      setFailed(true);
-      return;
-    }
-    setQuality(scene.quality);
+    let scene: RideScene | null = null;
+    let preparing: Promise<void> | null = null;
+    let cancelled = false;
+    let running = false;
+    let lost = false;
 
     // dev ?ev=rain|wind|wind-tail|dog|tractor: wymusza zdarzenie od miejsca startu (do zrzutow ekranu)
     const dbgEv = dbg?.get("ev");
@@ -174,27 +177,32 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
       ctx.routeEvents = forcedEvents(dbgEv, Math.max(0, Number(dbg?.get("start")) || 0) + 5);
     }
 
-    const state: RideState = createRide(ctx);
-    const dbgStart = Number(dbg?.get("start"));
-    if (dbgStart > 0) state.s = dbgStart;
+    let state: RideState;
+    if (rideRef.current) state = rideRef.current.state;
+    else {
+      state = createRide(ctx);
+      const dbgStart = Number(dbg?.get("start"));
+      if (dbgStart > 0) state.s = dbgStart;
+      rideRef.current = { ctx, state };
+    }
     const controller = new RideInputController({
-      onPause: () => setPaused(!pausedRef.current),
+      onPause: () => {
+        if (running) setPaused(!pausedRef.current);
+      },
       initialAssist: state.assist,
     });
     controllerRef.current = controller;
     controller.attach();
+    controller.setEnabled(!pausedRef.current);
     const audio = new RideAudio(loadSoundEnabled());
     audioRef.current = audio;
     audio.unlock();
+    if (pausedRef.current) audio.setPaused(true);
     const unlock = () => audio.unlock();
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
 
-    const resize = () => {
-      scene.resize(host.clientWidth || 640, host.clientHeight || 360);
-      if (pausedRef.current) scene.redraw();
-    };
-    resize();
+    const resize = () => scene?.resize(host.clientWidth || 640, host.clientHeight || 360);
     const ro = new ResizeObserver(resize);
     ro.observe(host);
 
@@ -208,6 +216,21 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
       if (document.hidden) setPaused(true);
     };
     document.addEventListener("visibilitychange", onVisibility);
+
+    // Utrata kontekstu WebGL (telefon zabral pamiec GPU): zamiast zamrozonej czarnej plamy pauza i ekran z przyciskiem
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      lost = true;
+      setPaused(true);
+      setGlLost(true);
+    };
+    const onRestored = () => {
+      lost = false;
+      setGlLost(false);
+      scene?.redraw();
+    };
+    canvas.addEventListener("webglcontextlost", onLost);
+    canvas.addEventListener("webglcontextrestored", onRestored);
 
     let raf = 0;
     let last = performance.now();
@@ -229,10 +252,10 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
       const tt = tRef.current;
       audio.event(ev);
       if (ev === "pothole") {
-        scene.impulse(1);
+        scene?.impulse(1);
         pushMessage(tt("erower.ride.msg.pothole"));
       } else if (ev === "bump") {
-        scene.impulse(0.5);
+        scene?.impulse(0.5);
         pushMessage(tt("erower.ride.msg.bump"));
       } else if (ev === "puddle") pushMessage(tt("erower.ride.msg.puddle"));
       else if (ev === "battery:20") pushMessage(tt("erower.ride.msg.battery20"));
@@ -246,11 +269,11 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
       else if (ev === "dog:start") pushMessage(tt("erower.ride.msg.dogStart"));
       else if (ev === "dog:escaped") pushMessage(tt("erower.ride.msg.dogEscaped"));
       else if (ev === "dog:caught") {
-        scene.impulse(0.8);
+        scene?.impulse(0.8);
         pushMessage(tt("erower.ride.msg.dogCaught"));
       } else if (ev === "tractor:start") pushMessage(tt("erower.ride.msg.tractorStart"));
       else if (ev === "tractor:hit") {
-        scene.impulse(1);
+        scene?.impulse(1);
         pushMessage(tt("erower.ride.msg.tractorHit"));
       } else if (ev === "tractor:passed") pushMessage(tt("erower.ride.msg.tractorPassed"));
       else if (ev === "tractor:off") pushMessage(tt("erower.ride.msg.tractorOff"));
@@ -317,7 +340,7 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
       raf = requestAnimationFrame(tick);
       const frameDt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (pausedRef.current || done) return;
+      if (pausedRef.current || done || lost || !scene) return;
 
       // Przyspieszenie: wiecej krokow tym samym STEP, wiec fizyka i wynik sa jak w x1.
       // Gdy rower prawie stoi (start, postoj), dziala x1: ruszanie i zatrzymanie w x10 byly nieczytelne.
@@ -349,11 +372,57 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
       }
       if (state.finished) finish();
     };
-    raf = requestAnimationFrame(tick);
+
+    // Start: modele, swiat i shadery pod ekranem ladowania; symulacja i kamera ruszaja dopiero po odslonieciu.
+    const boot = async () => {
+      try {
+        await preloadRideAssets((k) => {
+          if (!cancelled) setProgress(k * 0.6);
+        });
+      } catch {
+        // brak sieci: moduly narysuja zastepcze modele, jazda i tak ma ruszyc
+      }
+      await painted(); // ekran ladowania musi byc widoczny przed ciezka, blokujaca budowa sceny
+      if (cancelled) return;
+      try {
+        scene = new RideScene({
+          canvas,
+          track: tr,
+          build: b,
+          placeNames,
+          reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          fixedQuality: dbgQuality === "low" || dbgQuality === "medium" || dbgQuality === "high" ? dbgQuality : undefined,
+          onQualityChange: setQuality,
+        });
+      } catch {
+        host.removeChild(canvas);
+        setFailed(true);
+        return;
+      }
+      setQuality(scene.quality);
+      resize();
+      setProgress(0.75);
+      await painted();
+      if (cancelled) return;
+      preparing = scene.prepare(state, input);
+      await preparing.catch(() => undefined); // nieudana rozgrzewka to tylko wolniejsza pierwsza klatka
+      if (cancelled) return;
+      setProgress(1);
+      await painted();
+      if (cancelled) return;
+      running = true;
+      setReady(true);
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    };
+    void boot();
 
     return () => {
       done = true;
+      cancelled = true;
       cancelAnimationFrame(raf);
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
       ro.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pointerdown", unlock);
@@ -363,14 +432,31 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
       controllerRef.current = null;
       audio.dispose();
       audioRef.current = null;
-      scene.dispose();
+      // w trakcie kompilacji three odpytuje programy: sprzatamy dopiero po jej zakonczeniu
+      const old = scene;
+      if (preparing) void preparing.catch(() => undefined).then(() => old?.dispose());
+      else old?.dispose();
       if (canvas.parentNode === host) host.removeChild(canvas);
       for (const id of msgTimers.current) clearTimeout(id);
       msgTimers.current = [];
     };
-    // petla startuje raz na montowanie: dane roweru i trasy sa w propsRef
+    // petla startuje raz na montowanie (i po "sprobuj ponownie"): dane roweru i trasy sa w propsRef
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const id = setTimeout(() => setVeil(false), FADE_MS);
+    return () => clearTimeout(id);
+  }, [ready]);
+
+  const retryGraphics = () => {
+    setGlLost(false);
+    setReady(false);
+    setVeil(true);
+    setProgress(0);
+    setAttempt((a) => a + 1);
+  };
 
   // ---------------------------------------------------------------- pozostale efekty
 
@@ -382,9 +468,10 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
   // a staly baner zaslanial droge.
   const [rotateHint, setRotateHint] = useState(true);
   useEffect(() => {
+    if (!ready) return; // liczymy od odsloniecia jazdy, nie od poczatku ladowania
     const id = setTimeout(() => setRotateHint(false), 4500);
     return () => clearTimeout(id);
-  }, []);
+  }, [ready]);
 
   useEffect(() => {
     if (!touch) return;
@@ -445,7 +532,7 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
     "flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md active:scale-95 hover:bg-black/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300";
 
   return (
-    <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: "none" }}>
+    <div className="fixed inset-0 z-50 select-none overflow-hidden bg-[#0f2218] text-white" style={{ touchAction: "none" }}>
       <div ref={hostRef} className="absolute inset-0 overflow-hidden" />
 
       {/* HUD: kompaktowe karty jak w grze mobilnej. Lewo: bateria + sily, srodek: predkosc
@@ -651,6 +738,10 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
             </div>
           </div>
         </div>
+      )}
+
+      {(veil || glLost) && (
+        <RideLoading progress={progress} fading={ready && !glLost} lost={glLost} onRetry={retryGraphics} onQuit={onQuit} />
       )}
     </div>
   );

@@ -129,6 +129,8 @@ export class Pickups {
     const arrowGeo = new THREE.ConeGeometry(0.8, 1.6, 6);
     arrowGeo.rotateX(Math.PI); // czubek w dol
     this.arrow = mk(arrowGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x2a7a4a }), MAX_DELIVERIES);
+    // bufor kolorow instancji od razu: pojawiajac sie dopiero w trasie, wymuszalby nowy shader w trakcie jazdy
+    for (const im of [this.ringDisc, this.ringEdge, this.beam, this.arrow]) im.setColorAt(0, GREEN);
   }
 
   private refresh(s: number) {

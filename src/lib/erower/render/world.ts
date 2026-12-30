@@ -15,7 +15,7 @@ import { QUALITY, type QualityLevel } from "./quality";
 import { PLOTS_END, PLOTS_GATE_S, WATER_BODIES, groundHeight, rightVector, urbanWeight, waterLevel, worldPos, type WaterBody } from "./placement";
 import { buildTufts } from "./vegetation";
 import { buildWaterGeometry, createWaterMaterial } from "./water";
-import { buildCarGeometry, emitItem, type EmitCtx, type SignReq } from "./props";
+import { emitItem, type EmitCtx, type SignReq } from "./props";
 import { TILE, atlasTexture, signTexture, tileRect, type SignStyle } from "./textures";
 
 export { CHUNK };
@@ -84,14 +84,12 @@ export class World {
   private readonly waterMat: THREE.ShaderMaterial;
   private readonly wireMat = new THREE.LineBasicMaterial({ color: 0x20232a });
 
-  // ruch: ptaki, dym z kominow, samochody z naprzeciwka
+  // ruch: ptaki i dym z kominow (bez jadacych aut: przenikaly przez rowerzyste i zaslanialy widok)
   private readonly birds: THREE.InstancedMesh;
   private readonly birdGeo: THREE.BufferGeometry;
   private readonly birdState: Array<{ s: number; l: number; r: number; a: number; w: number; h: number }> = [];
   private readonly smoke: THREE.InstancedMesh;
   private readonly smokeGeo = new THREE.BoxGeometry(1, 1, 1);
-  private readonly cars: Array<{ mesh: THREE.Mesh; s: number; v: number; lane: number }> = [];
-  private readonly carGeos: THREE.BufferGeometry[] = [];
   private readonly mrand: () => number;
   private lastS = 0;
   private lastTime = 0;
@@ -122,15 +120,6 @@ export class World {
     this.smoke.frustumCulled = false;
     this.smoke.count = 0;
     this.group.add(this.smoke);
-
-    for (let i = 0; i < 3; i++) {
-      const geo = buildCarGeometry(this.mrand(), this.mrand());
-      this.carGeos.push(geo);
-      const mesh = new THREE.Mesh(geo, this.atlasMat);
-      mesh.visible = false;
-      this.group.add(mesh);
-      this.cars.push({ mesh, s: -9999, v: 10 + this.mrand() * 5, lane: -0.5 });
-    }
   }
 
   /** Material atlasu: Lambert + kolory wierzcholkow + powtarzanie kafelka w shaderze + kolysanie/woda. */
@@ -239,13 +228,25 @@ export class World {
     this.wet.value = wet;
   }
 
+  /**
+   * Atrapy materialow, ktore pojawiaja sie dopiero w trakcie jazdy (woda, tablice): scena dokleja je
+   * na czas kompilacji shaderow przed startem, zeby pierwsze wejscie nad jezioro nie zacinalo obrazu.
+   */
+  warmup(): { group: THREE.Group; dispose(): void } {
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.setAttribute("aDepth", new THREE.BufferAttribute(new Float32Array(geo.getAttribute("position").count), 1));
+    const group = new THREE.Group();
+    group.add(new THREE.Mesh(geo, this.waterMat), new THREE.Mesh(geo, this.signMaterial("", undefined, BLUE_SIGN)));
+    return { group, dispose: () => geo.dispose() };
+  }
+
   /** Liczba zywych kawalkow (do testow i diagnostyki). */
   get chunkCount() {
     return this.chunks.size;
   }
 
   /**
-   * Animacje swiata (lopaty, wiatr w roslinach i wodzie, ptaki, dym, auta z naprzeciwka).
+   * Animacje swiata (lopaty, wiatr w roslinach i wodzie, ptaki, dym).
    * Wolane co klatke po update(); pozycje gracza bierze z ostatniego update(s).
    */
   animate(time: number) {
@@ -255,7 +256,6 @@ export class World {
     for (const c of this.chunks.values()) for (const b of c.blades) b.rotation.z = time * 0.9;
     this.animateBirds(time, dt);
     this.animateSmoke(time);
-    this.animateCars(dt);
   }
 
   private animateBirds(time: number, dt: number) {
@@ -312,32 +312,13 @@ export class World {
     this.smoke.instanceMatrix.needsUpdate = true;
   }
 
-  private animateCars(dt: number) {
-    const t = this.track;
-    const range = QUALITY[this.quality].range;
-    for (const c of this.cars) {
-      c.s -= c.v * dt;
-      if (c.s < this.lastS - 25 || c.s > this.lastS + range + 150) {
-        c.s = this.lastS + range * (0.7 + this.mrand() * 0.5) + 40;
-        c.v = 9 + this.mrand() * 7;
-      }
-      const surf = c.s > 0 && c.s < t.length ? t.surfaceAt(c.s) : "dirt";
-      const ok = c.s > PLOTS_END + 80 && (surf === "asphalt" || surf === "gravel");
-      c.mesh.visible = ok;
-      if (!ok) continue;
-      const p = worldPos(t, c.s, c.lane * t.halfWidthAt(c.s));
-      c.mesh.position.set(p.x, t.heightAt(c.s) + 0.02, p.z);
-      c.mesh.rotation.y = p.heading + Math.PI;
-    }
-  }
-
   dispose() {
     for (const c of [...this.chunks.values()]) this.removeChunk(c);
     this.atlas.dispose();
     for (const t of this.signTextures.values()) t.dispose();
     for (const m of this.signMaterials.values()) m.dispose();
     for (const m of [this.atlasMat, this.depthMat, this.waterMat, this.smokeMat, this.wireMat]) m.dispose();
-    for (const g of [this.birdGeo, this.smokeGeo, ...this.carGeos]) g.dispose();
+    for (const g of [this.birdGeo, this.smokeGeo]) g.dispose();
     this.birds.dispose();
     this.smoke.dispose();
   }

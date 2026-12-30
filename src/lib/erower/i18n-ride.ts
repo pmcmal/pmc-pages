@@ -89,6 +89,14 @@ export const rideI18n = {
           assistDown: "Wspomaganie niżej",
         },
         rotate: "Obróć telefon poziomo, żeby wygodnie jechać.",
+        loading: {
+          title: "Szykujemy trasę…",
+          hint: "Pierwsze uruchomienie może potrwać chwilę.",
+          lost: "Grafika się zatrzymała",
+          lostHint: "Telefon zwolnił pamięć karty graficznej. Jazda czeka w pauzie.",
+          retry: "Spróbuj ponownie",
+          back: "Wróć do garażu",
+        },
         error: {
           title: "Nie udało się uruchomić grafiki 3D",
           body: "Ta przeglądarka nie udostępnia WebGL albo karta graficzna go zablokowała. Spróbuj innej przeglądarki lub włącz akcelerację sprzętową.",
@@ -188,6 +196,14 @@ export const rideI18n = {
           assistDown: "Assist down",
         },
         rotate: "Rotate your phone to landscape for a comfortable ride.",
+        loading: {
+          title: "Preparing the route…",
+          hint: "The first start may take a moment.",
+          lost: "Graphics stopped",
+          lostHint: "The phone freed graphics memory. Your ride is paused.",
+          retry: "Try again",
+          back: "Back to the garage",
+        },
         error: {
           title: "Could not start 3D graphics",
           body: "This browser does not provide WebGL or the graphics driver blocked it. Try another browser or enable hardware acceleration.",

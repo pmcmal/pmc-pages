@@ -84,6 +84,16 @@ export default defineConfig(() => ({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
+            // Modele 3D gry e-rower (GLB i ich tekstury): bez precache, ale po pierwszej jezdzie z cache.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/erower/models/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "erower-models",
+              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
             // Dane JSON z public/data (np. cytaty zegara literackiego) - nie sa w
             // precache, a bez nich zegar offline pokazywal "Zegar stanal".
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/data/"),
