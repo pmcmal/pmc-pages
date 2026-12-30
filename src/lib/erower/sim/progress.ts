@@ -14,6 +14,8 @@ export interface RideOutcome {
   reward: number;
   /** Zaplata za kursy (km jazdy) [zl]. */
   pay: number;
+  /** Premia z monet i dostaw [zl] (summary.bonusMoney). */
+  bonus: number;
 }
 
 export function processRide(save: SaveState, summary: RideSummary): RideOutcome {
@@ -31,6 +33,7 @@ export function processRide(save: SaveState, summary: RideSummary): RideOutcome 
   next = award(next, completed);
   const reward = next.money - before;
   const pay = Math.round((summary.distance / 1000) * RIDE_PAY_PER_KM);
-  next = refreshMarket({ ...next, money: next.money + pay });
-  return { save: next, completed, record, reward, pay };
+  const bonus = Math.max(0, Math.round(summary.bonusMoney ?? 0));
+  next = refreshMarket({ ...next, money: next.money + pay + bonus });
+  return { save: next, completed, record, reward, pay, bonus };
 }

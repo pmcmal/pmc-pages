@@ -52,6 +52,16 @@ Realistyczna fizyka daje jazdę 1:1 trwającą od 57 minut (pierwszy rower) do 5
   - albo gracz kliknie „Wracam”.
 - `events`: `pothole`, `puddle`, `bump`, `checkpoint:<id>`, `battery:20`, `battery:5`, `battery:empty`, `tired`.
 
+## Paczki i dostawy (track-pickups.ts, sim/ride.ts, render/pickups.ts)
+Jazda ma cel poza dystansem: monety do zebrania i paczki do rozwiezienia. Dane są czyste i deterministyczne z ziarna trasy (jak przeszkody): `track.coinsBetween / parcelsBetween / deliveriesBetween(s0, s1)`, id stabilne (numer komórki), testy w `track-pickups.test.ts`.
+- **Monety**: grupa 3-6 sztuk co 4 m w jednej linii, komórka 130 m świata (grupa co ok. 110-190 m, ok. 12% komórek puste). Przesunięcie boczne losowane z `{-0.62, -0.32, 0, 0.32, 0.62}` × najwęższa połowa jezdni na długości grupy, więc ok. 1/5 grup leży na środku, reszta wymaga skrętu. Moneta pod przeszkodą jest pomijana. Zbiera się przy przejeździe (`|lateral − moneta| < 0.95`), wartość 2 zł, zdarzenie `coin`. Nic nie spowalnia roweru.
+- **Paczki**: co 560 m świata (pierwsza 40-200 m), zawsze z boku od osi (0.25-0.65 połowy jezdni), promień 1 m. Limit bagażnika `CARRY_LIMIT = 3`; przy pełnym bagażniku paczka zostaje na drodze i leci zdarzenie `deliveryFull`. Zdarzenie `parcel`.
+- **Punkty dostawy**: co 480 m (pierwszy 150-260 m, nie bliżej niż 45 m od punktu kontrolnego, więc część komórek jest pusta). Pierścień o promieniu 2.3 m przy krawędzi jezdni, skrzynka na listy dalej od drogi po tej samej stronie. Z paczką trzeba w nim **zatrzymać się** (prędkość < 1 m/s przez 0.7 s): −1 paczka, +30 zł, zdarzenie `delivery`. Pominięty punkt nie szkodzi, będą następne. Postój w pierścieniu nie liczy się do 8 s bezruchu kończącego jazdę, bo trwa krócej.
+- **Sim**: okno znajdziek jest liczone razem z oknem przeszkód (bez alokacji w kroku). `getPickupProgress(state)` oddaje liczniki i zbiory zebranych id (HUD i render). `RideSummary`: `coins`, `parcelsDelivered`, `bonusMoney` (opcjonalne). `processRide` dodaje `bonusMoney` do pieniędzy i zwraca `RideOutcome.bonus`.
+- **Balans**: bot (trzyma środek, nic nie zbiera celowo) zgarnia ok. 22 zł na starcie (6.5 km gry) i ok. 136 zł na tierze 3 (112 km gry), a wyzwania i kursy (10 zł/km) zostają głównym dochodem. Gracz, który kieruje po monety i dowozi paczki, może mieć: start ok. 25 zł z monet (+30 zł z pierwszej dostawy), tier 3 ok. 400 zł z monet + ok. 300 zł z dostaw, czyli mniej niż połowa zapłaty za kursy (ok. 1100 zł).
+- **Render** (`render/pickups.ts`): monety = jedna siatka instancyjna (złote wirujące dyski, „pop” po zebraniu), paczki = karton z taśmą (kolory wierzchołków, kołysanie), dostawa = świecący pierścień + dysk + słup światła (zielone z paczką, bursztynowe bez), skrzynka i zielona strzałka nad nią tylko gdy wozisz paczkę. Razem 7 draw calli, okno 15 m za graczem i 330 m przed.
+- **HUD**: karta pod baterią ze złotówkami z jazdy i licznikiem paczek (np. 2/3), komunikaty „Paczka 2/3!”, „+30 zł dostawa!”, „Bagażnik pełny”, dźwięki: blip monety, arpeggio przy odbiorze i dostawie. Ekran wyniku: „Monety: 23 (+46 zł)”, „Dostawy: 2 (+60 zł)”.
+
 ## Części i ekonomia (sim/catalog.ts, sim/bike.ts, sim/economy.ts)
 Ceny w zł, rynek wtórny. Poziomy (`tier`) odblokowują się wyzwaniami.
 

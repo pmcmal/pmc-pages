@@ -153,6 +153,32 @@ export interface TrackObstacle {
   radius: number;
 }
 
+/** Moneta do zebrania na drodze (rzadki szlak monet = powod do skrecania). */
+export interface TrackCoin {
+  /** Stabilny numer (kolejne monety trasy), do zbioru "zebrane". */
+  id: number;
+  s: number;
+  lateral: number;
+}
+
+/** Paczka na drodze: wjazd w nia (boczny promien) wkłada ja do bagaznika. */
+export interface TrackParcel {
+  id: number;
+  s: number;
+  lateral: number;
+}
+
+/** Punkt dostawy przy drodze: pierscien na poboczu + skrzynka; trzeba w nim stanac z paczka. */
+export interface TrackDelivery {
+  id: number;
+  s: number;
+  /** Srodek pierscienia (boczny); skrzynka stoi dalej od drogi, po tej samej stronie. */
+  lateral: number;
+  radius: number;
+  /** -1 = lewa, +1 = prawa strona drogi. */
+  side: -1 | 1;
+}
+
 /** Punkt kontrolny = cel wyzwan ("do sklepu", "pod wiatrak"). */
 export interface TrackCheckpoint {
   id: string;
@@ -187,6 +213,12 @@ export interface RideSummary {
   /** Id punktow kontrolnych, do ktorych dojechal, z czasem dojazdu [s gry]. */
   checkpoints: Array<{ id: string; time: number }>;
   obstaclesHit: number;
+  /** Zebrane monety (sztuki); brak w starych zapisach/testach = 0. */
+  coins?: number;
+  /** Dostarczone paczki. */
+  parcelsDelivered?: number;
+  /** Zarobek z monet i dostaw [zl], doliczany w processRide. */
+  bonusMoney?: number;
 }
 
 /** Zapis gry w localStorage (sim/save.ts). Nowe pola: opcjonalne albo z migracja wersji. */

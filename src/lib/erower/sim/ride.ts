@@ -3,7 +3,8 @@
 // stepRide mutuje stan i nie alokuje w petli klatki; liczniki pomocnicze (ktorych
 // nie ma w RideState) trzymamy w WeakMap, wiec stan pozostaje zgodny z typem.
 import { MAP_SCALE } from "../scale";
-import type { RideContext, RideInput, RideState, RideSummary, TrackObstacle } from "../types";
+import { CARRY_LIMIT, COIN_RADIUS, COIN_VALUE, DELIVERY_STOP_S, DELIVERY_STOP_SPEED, DELIVERY_VALUE, PARCEL_RADIUS } from "../track-pickups";
+import type { RideContext, RideInput, RideState, RideSummary, TrackCoin, TrackDelivery, TrackObstacle, TrackParcel } from "../types";
 import { AIR_DENSITY, assistFraction, CRR, G, LEG_POWER, RIDER_MASS } from "./physics";
 
 /** Maks. krok czasu: render moze dac duzy dt po zawieszeniu karty. */
@@ -43,6 +44,23 @@ interface Internal {
   idleTime: number;
   flag20: boolean;
   flag5: boolean;
+  // znajdzki: okno liczone razem z przeszkodami, zebrane id w zbiorach (dla renderu)
+  coinWin: TrackCoin[];
+  parcelWin: TrackParcel[];
+  deliveryWin: TrackDelivery[];
+  pickups: PickupProgress;
+  stopTime: number;
+}
+
+/** Postep zbierania w jezdzie: HUD i render czytaja to bez alokacji (stan zmieniany w stepRide). */
+export interface PickupProgress {
+  coins: number;
+  carried: number;
+  delivered: number;
+  bonusMoney: number;
+  collectedCoins: Set<number>;
+  collectedParcels: Set<number>;
+  doneDeliveries: Set<number>;
 }
 
 const internals = new WeakMap<RideState, Internal>();
@@ -56,8 +74,15 @@ export function createRide(ctx: RideContext): RideState {
     pedalEnergyWh: 0, maxSpeed: 0, obstaclesHit: 0, checkpoints: [], nextCheckpoint: 0,
     obstacles: [], hit: [], windowStart: 0, windowEnd: -1, exhausted: false, idleTime: 0,
     flag20: false, flag5: false,
+    coinWin: [], parcelWin: [], deliveryWin: [], stopTime: 0,
+    pickups: { coins: 0, carried: 0, delivered: 0, bonusMoney: 0, collectedCoins: new Set(), collectedParcels: new Set(), doneDeliveries: new Set() },
   });
   return state;
+}
+
+/** Postep zbierania (monety, paczki w bagazniku, dostawy) do HUD i renderu; null poza jazda. */
+export function getPickupProgress(state: RideState): PickupProgress | null {
+  return internals.get(state)?.pickups ?? null;
 }
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -136,6 +161,10 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
     it.windowEnd = s0 + OBSTACLE_WINDOW;
     it.obstacles = track.obstaclesBetween(s0, it.windowEnd);
     it.hit = new Array(it.obstacles.length).fill(false);
+    // Znajdzki z tego samego okna; dostawy od s0 - promien, bo pierscien zaczyna sie przed srodkiem.
+    it.coinWin = track.coinsBetween(s0, it.windowEnd);
+    it.parcelWin = track.parcelsBetween(s0, it.windowEnd);
+    it.deliveryWin = track.deliveriesBetween(s0 - 4, it.windowEnd);
   }
   for (let i = 0; i < it.obstacles.length; i++) {
     const o = it.obstacles[i];
@@ -148,6 +177,54 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
       else { v *= 0.95; state.events.push("bump"); }
     }
   }
+  // Monety i paczki: zbierane przy przejezdzie (bez spowalniania roweru).
+  const pk = it.pickups;
+  for (let i = 0; i < it.coinWin.length; i++) {
+    const c = it.coinWin[i];
+    if (c.s <= s0 || c.s > s1 || pk.collectedCoins.has(c.id)) continue;
+    if (Math.abs(state.lateral - c.lateral) < COIN_RADIUS) {
+      pk.collectedCoins.add(c.id);
+      pk.coins++;
+      pk.bonusMoney += COIN_VALUE;
+      state.events.push("coin");
+    }
+  }
+  for (let i = 0; i < it.parcelWin.length; i++) {
+    const p = it.parcelWin[i];
+    if (p.s <= s0 || p.s > s1 || pk.collectedParcels.has(p.id)) continue;
+    if (Math.abs(state.lateral - p.lateral) < PARCEL_RADIUS) {
+      if (pk.carried >= CARRY_LIMIT) {
+        state.events.push("deliveryFull"); // paczka zostaje na drodze
+      } else {
+        pk.collectedParcels.add(p.id);
+        pk.carried++;
+        state.events.push("parcel");
+      }
+    }
+  }
+  // Dostawa: z paczka trzeba stanac w pierscieniu na chwile.
+  let inRing = false;
+  for (let i = 0; i < it.deliveryWin.length; i++) {
+    const d = it.deliveryWin[i];
+    if (pk.doneDeliveries.has(d.id) || pk.carried <= 0) continue;
+    const ds = s1 - d.s;
+    const dl = state.lateral - d.lateral;
+    if (ds * ds + dl * dl >= d.radius * d.radius) continue;
+    inRing = true;
+    if (v < DELIVERY_STOP_SPEED) {
+      it.stopTime += dt;
+      if (it.stopTime >= DELIVERY_STOP_S) {
+        pk.doneDeliveries.add(d.id);
+        pk.carried--;
+        pk.delivered++;
+        pk.bonusMoney += DELIVERY_VALUE;
+        it.stopTime = 0;
+        state.events.push("delivery");
+      }
+    } else it.stopTime = 0;
+    break;
+  }
+  if (!inRing) it.stopTime = 0;
   state.speed = v;
   state.s = s1;
   state.time += dt;
@@ -223,5 +300,8 @@ export function summarize(state: RideState, ctx: RideContext): RideSummary {
     pedalEnergyWh: it ? it.pedalEnergyWh : 0,
     checkpoints: it ? it.checkpoints.map((c) => ({ id: c.id, time: c.time * MAP_SCALE })) : [],
     obstaclesHit: it ? it.obstaclesHit : 0,
+    coins: it ? it.pickups.coins : 0,
+    parcelsDelivered: it ? it.pickups.delivered : 0,
+    bonusMoney: it ? it.pickups.bonusMoney : 0,
   };
 }

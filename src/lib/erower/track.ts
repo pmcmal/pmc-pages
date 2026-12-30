@@ -3,7 +3,8 @@
 // i dla renderu 3D (punkty drogi). Probkujemy co STEP metrow raz przy tworzeniu,
 // a potem tylko interpolujemy, bo render pyta o tysiace punktow na klatke.
 import { HEIGHT_EXAGGERATION, MAP_SCALE, worldFromGameKm } from "./scale";
-import type { Surface, TrackCheckpoint, TrackObstacle, TrackPoint } from "./types";
+import { createPickups } from "./track-pickups";
+import type { Surface, TrackCheckpoint, TrackCoin, TrackDelivery, TrackObstacle, TrackParcel, TrackPoint } from "./types";
 
 export const STEP = 1;
 /** Dlugosc trasy [m swiata]: 150 km gry. Dalej niz dojedzie najlepszy rower w grze. */
@@ -35,6 +36,10 @@ export interface Track {
   /** Polowa szerokosci jezdni [m] (poza nia pobocze/trawa). */
   halfWidthAt(s: number): number;
   obstaclesBetween(s0: number, s1: number): TrackObstacle[];
+  /** Monety, paczki i punkty dostawy w oknie [s0, s1] (track-pickups.ts). */
+  coinsBetween(s0: number, s1: number): TrackCoin[];
+  parcelsBetween(s0: number, s1: number): TrackParcel[];
+  deliveriesBetween(s0: number, s1: number): TrackDelivery[];
   checkpoints: TrackCheckpoint[];
 }
 
@@ -172,6 +177,16 @@ export function createTrack(seed = 1990): Track {
     return out;
   };
 
+  const checkpoints = CHECKPOINTS.map(({ km, ...c }) => ({ ...c, s: worldFromGameKm(km) }));
+  const obstaclesBetween = (a: number, b: number) => {
+    const out: TrackObstacle[] = [];
+    for (let seg = Math.floor(Math.max(a, 0) / OBSTACLE_SEGMENT); seg * OBSTACLE_SEGMENT <= b; seg++) {
+      for (const o of obstaclesInSegment(seg)) if (o.s >= a && o.s <= b) out.push(o);
+    }
+    return out;
+  };
+  const pickups = createPickups({ seed, halfWidthAt, obstaclesBetween, checkpointS: checkpoints.map((c) => c.s) });
+
   return {
     seed,
     length: TRACK_LENGTH,
@@ -180,13 +195,10 @@ export function createTrack(seed = 1990): Track {
     slopeAt: (s) => (lerpArr(hp, s + STEP / 2) - lerpArr(hp, s - STEP / 2)) / STEP,
     surfaceAt,
     halfWidthAt,
-    obstaclesBetween: (a, b) => {
-      const out: TrackObstacle[] = [];
-      for (let seg = Math.floor(Math.max(a, 0) / OBSTACLE_SEGMENT); seg * OBSTACLE_SEGMENT <= b; seg++) {
-        for (const o of obstaclesInSegment(seg)) if (o.s >= a && o.s <= b) out.push(o);
-      }
-      return out;
-    },
-    checkpoints: CHECKPOINTS.map(({ km, ...c }) => ({ ...c, s: worldFromGameKm(km) })),
+    obstaclesBetween,
+    coinsBetween: pickups.coinsBetween,
+    parcelsBetween: pickups.parcelsBetween,
+    deliveriesBetween: pickups.deliveriesBetween,
+    checkpoints,
   };
 }
