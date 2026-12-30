@@ -46,6 +46,18 @@ export interface SceneOptions {
   onQualityChange?: (level: QualityLevel) => void;
 }
 
+/**
+ * Pionowy kat widzenia. W poziomie 68 stopni; na waskim ekranie (telefon w pionie) poszerzamy
+ * go tak, by w poziomie bylo widac mniej wiecej tyle co przy proporcjach 1.2 - inaczej
+ * rowerzysta zaslanial pol ekranu. Limit 92 stopnie, bo dalej obraz za mocno sie rozciaga.
+ */
+export function baseFov(aspect: number): number {
+  const ref = 1.2;
+  if (aspect >= ref) return 68;
+  const half = Math.atan((Math.tan((68 * Math.PI) / 360) * ref) / Math.max(0.3, aspect));
+  return Math.min(92, (half * 360) / Math.PI);
+}
+
 export class RideScene {
   readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -212,7 +224,7 @@ export class RideScene {
     }
     this.camera.lookAt(this.camTarget);
     if (!this.reducedMotion) this.camera.rotateZ(-state.lean * LEAN_SIGN * 0.3);
-    const fov = 68 + (this.reducedMotion ? 0 : Math.min(9, speed * 0.45));
+    const fov = baseFov(this.camera.aspect) + (this.reducedMotion ? 0 : Math.min(9, speed * 0.45));
     if (Math.abs(fov - this.camera.fov) > 0.05) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
