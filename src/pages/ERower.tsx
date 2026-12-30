@@ -61,7 +61,8 @@ const ERower = () => {
   // Kolumna ma max 480 px (telefon), a w poziomie szeroka (dwa panele w Garage/RideResult).
   // h1 zostaje sr-only dla czytnikow ekranu i SEO.
   return (
-    <div className="fixed inset-0 flex justify-center bg-[#0a150e]">
+    // W normalnym przeplywie (nie fixed): #root ma wtedy wysokosc, a ekran i tak wypelnia h-dvh.
+    <div className="flex h-dvh w-full justify-center overflow-hidden bg-[#0a150e]">
       <h1 className="sr-only">{t("projects.erower.title")}</h1>
       <div className="relative h-dvh w-full overflow-hidden portrait:max-w-[480px] landscape:max-w-[1100px]">
         {phase === "garage" && <Garage save={save} onChange={update} onStartRide={() => setPhase("ride")} />}
