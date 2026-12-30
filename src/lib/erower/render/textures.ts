@@ -145,29 +145,29 @@ function paintAtlas(): HTMLCanvasElement {
     }
   };
   tile(T.ASPHALT_A, (p) => {
-    p.fill(0x4e4f55);
+    p.fill(0x6b6865);
     p.noise(0.16);
-    p.speck(0x6a6b72, 26);
-    p.speck(0x38393e, 22);
-    p.rect(8, 12, 9, 10, 0x44454b); // lata
-    p.rect(8, 12, 9, 1, 0x34353a);
-    p.rect(8, 21, 9, 1, 0x34353a);
-    crack(p, 0x2c2d31);
-    crack(p, 0x2c2d31);
+    p.speck(0x86837e, 26);
+    p.speck(0x55524f, 22);
+    p.rect(8, 12, 9, 10, 0x605d5a); // lata
+    p.rect(8, 12, 9, 1, 0x4b4845);
+    p.rect(8, 21, 9, 1, 0x4b4845);
+    crack(p, 0x43403d);
+    crack(p, 0x43403d);
     p.rect(1, 0, 1, 32, 0xcfcbb8); // linia krawedzi (wzdluz jazdy)
     p.rect(30, 0, 1, 32, 0xcfcbb8);
   });
   tile(T.ASPHALT_B, (p) => {
-    p.fill(0x52535a);
+    p.fill(0x6f6c68);
     p.noise(0.14);
-    p.rect(8, 0, 4, 32, 0x484950); // koleiny
-    p.rect(20, 0, 4, 32, 0x484950);
-    p.speck(0x707178, 24);
-    p.speck(0x3a3b40, 20);
-    p.rect(14, 2, 12, 7, 0x3f4046); // latka
-    p.rect(14, 2, 12, 1, 0x2e2f34);
-    p.rect(14, 8, 12, 1, 0x2e2f34);
-    crack(p, 0x2c2d31);
+    p.rect(8, 0, 4, 32, 0x63605c); // koleiny
+    p.rect(20, 0, 4, 32, 0x63605c);
+    p.speck(0x8a8782, 24);
+    p.speck(0x57544f, 20);
+    p.rect(14, 2, 12, 7, 0x5d5a56); // latka
+    p.rect(14, 2, 12, 1, 0x4a4744);
+    p.rect(14, 8, 12, 1, 0x4a4744);
+    crack(p, 0x43403d);
     p.rect(1, 0, 1, 32, 0xcfcbb8);
     p.rect(30, 0, 1, 32, 0xcfcbb8);
   });

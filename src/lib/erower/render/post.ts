@@ -38,7 +38,7 @@ void main() {
   vec3 c = texture2D(tScene, vUv).rgb; // liniowe
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   // cieple swiatla, chlodniejsze cienie (split toning)
-  c *= mix(vec3(0.90, 0.98, 1.14), vec3(1.10, 1.02, 0.88), smoothstep(0.02, 0.55, l));
+  c *= mix(vec3(0.95, 0.99, 1.07), vec3(1.10, 1.02, 0.88), smoothstep(0.02, 0.55, l));
   // nasycenie
   c = mix(vec3(l), c, 1.2);
   vec3 s = toSrgb(c);
