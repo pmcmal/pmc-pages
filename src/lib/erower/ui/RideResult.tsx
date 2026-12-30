@@ -4,10 +4,11 @@
 // z guardem w ref (StrictMode odpala efekty podwojnie, ref przezywa ten zabieg).
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, Coins, Flag, Trophy, Wrench } from "lucide-react";
+import { CheckCircle2, Coins, Flag, Package, Trophy, Wrench } from "lucide-react";
 import { Chip, HEADING, UI } from "./app-kit";
 import { placeKeyOf, sellBikeAndCheck } from "../sim/challenges";
 import { bikeSellPrice, RIDE_PAY_PER_KM } from "../sim/economy";
+import { COIN_VALUE, DELIVERY_VALUE } from "../track-pickups";
 import { processRide } from "../sim/progress";
 import type { RideSummary, SaveState } from "../types";
 
@@ -57,7 +58,9 @@ export const RideResult = ({ save, summary, onChange, onContinue }: RideResultPr
     onChange(r.save);
   };
 
-  const earnedTotal = outcome.reward + outcome.pay;
+  const earnedTotal = outcome.reward + outcome.pay + outcome.bonus;
+  const coinCount = summary.coins ?? 0;
+  const deliveredCount = summary.parcelsDelivered ?? 0;
 
   return (
     <div
@@ -140,6 +143,16 @@ export const RideResult = ({ save, summary, onChange, onContinue }: RideResultPr
           )}
           {outcome.reward > 0 && <p className="mt-2 text-sm font-extrabold text-[#ffcf85]">{t("erower.result.earned", { amount: outcome.reward })}</p>}
         </div>
+
+        {outcome.bonus > 0 && (
+          <div className={`rounded-2xl p-3 ${UI.card}`}>
+            <h3 className={`mb-2 flex items-center gap-2 text-sm font-extrabold ${HEADING}`}><Package className="h-4 w-4 text-[#ffb84d]" aria-hidden="true" />{t("erower.result.pickupsTitle")}</h3>
+            <ul className="flex flex-col gap-1.5 text-sm font-bold text-[#ffcf85]">
+              {coinCount > 0 && <li className="rounded-xl bg-black/20 px-3 py-2">{t("erower.result.coins", { count: coinCount, amount: coinCount * COIN_VALUE })}</li>}
+              {deliveredCount > 0 && <li className="rounded-xl bg-black/20 px-3 py-2">{t("erower.result.deliveries", { count: deliveredCount, amount: deliveredCount * DELIVERY_VALUE })}</li>}
+            </ul>
+          </div>
+        )}
 
         {outcome.pay > 0 && (
           <p className={`rounded-2xl px-3 py-2.5 text-sm font-bold text-[#ffcf85] ${UI.cardSoft}`}>{t("erower.result.pay", { amount: outcome.pay, rate: RIDE_PAY_PER_KM })}</p>

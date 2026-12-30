@@ -34,6 +34,9 @@ export const rideI18n = {
           watt: "W",
           pause: "Pauza",
           timeScale: "Przyspieszenie jazdy: ×{{x}}",
+          earned: "Zarobek z jazdy",
+          pln: "zł",
+          parcels: "Paczki w bagażniku",
         },
         msg: {
           pothole: "Dziura!",
@@ -44,6 +47,9 @@ export const rideI18n = {
           battery5: "Bateria 5%!",
           batteryEmpty: "Bateria pusta, dalej na nogach",
           tired: "Brak sił, odpocznij",
+          parcel: "Paczka {{n}}/{{max}}! Zatrzymaj się w zielonym kole",
+          delivery: "+{{amount}} zł dostawa!",
+          deliveryFull: "Bagażnik pełny",
         },
         pause: {
           title: "Pauza",
@@ -109,6 +115,9 @@ export const rideI18n = {
           watt: "W",
           pause: "Pause",
           timeScale: "Ride speed-up: ×{{x}}",
+          earned: "Earned this ride",
+          pln: "PLN",
+          parcels: "Parcels in the trunk",
         },
         msg: {
           pothole: "Pothole!",
@@ -119,6 +128,9 @@ export const rideI18n = {
           battery5: "Battery 5%!",
           batteryEmpty: "Battery empty, pedal on",
           tired: "Out of breath, take a rest",
+          parcel: "Parcel {{n}}/{{max}}! Stop inside the green circle",
+          delivery: "+{{amount}} PLN delivery!",
+          deliveryFull: "Trunk full",
         },
         pause: {
           title: "Paused",

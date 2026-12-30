@@ -10,6 +10,8 @@ import { createSky, type Sky } from "./sky";
 import { AUTO_WINDOW, QUALITY, chooseQuality, pixelRatioFor, type QualityLevel } from "./quality";
 import { createBikeModel, type BikeModel } from "./rider";
 import { SUN_DIR } from "./sun";
+import { getPickupProgress } from "../sim/ride";
+import { Pickups } from "./pickups";
 import { World } from "./world";
 
 /**
@@ -68,6 +70,7 @@ export class RideScene {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(68, 16 / 9, 0.15, 1100);
   private readonly world: World;
+  private readonly pickups: Pickups;
   private readonly bike: BikeModel;
   private readonly sky: Sky;
   private readonly sun: THREE.DirectionalLight;
@@ -113,6 +116,8 @@ export class RideScene {
 
     this.world = new World({ track: opts.track, placeNames: opts.placeNames, quality: this.level });
     this.scene.add(this.world.group);
+    this.pickups = new Pickups(opts.track);
+    this.scene.add(this.pickups.group);
 
     // Hemisphere: niebo z gory, cieplo odbite od ziemi z dolu - wypelnia cienie kolorem zamiast czerni.
     this.hemi = new THREE.HemisphereLight(0xbfdcff, 0xb9a066, 1.5);
@@ -258,6 +263,7 @@ export class RideScene {
     this.world.update(state.s, wasFirst);
     this.first = false;
     this.world.animate(this.time);
+    this.pickups.update(state.s, getPickupProgress(state), dt);
 
     // pozycja roweru: droga + odsuniecie, wysokosc z terenu (poza jezdnia inna niz droga)
     const p = worldPos(track, state.s, state.lateral);
@@ -367,6 +373,7 @@ export class RideScene {
 
   dispose() {
     this.world.dispose();
+    this.pickups.dispose();
     this.bike.dispose();
     this.sky.dispose();
     this.renderer.dispose();
