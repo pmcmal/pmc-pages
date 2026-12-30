@@ -6,12 +6,14 @@ import { test, expect } from "./fixtures";
 test.describe("/e-rower", () => {
   test("garaz, jazda, pauza i ekran wyniku", async ({ page, isMobile }) => {
     await page.goto("/e-rower");
-    await expect(page.locator("h1").first()).toBeVisible();
+    // h1 jest sr-only (aplikacyjny garaz nie ma naglowka strony), wiec sprawdzamy obecnosc
+    await expect(page.locator("h1").first()).toBeAttached();
 
     await page.getByRole("button", { name: /Jazda testowa/i }).click();
 
     const noGl = page.getByText("Nie udało się uruchomić grafiki 3D");
-    const canvas = page.locator("canvas");
+    // Garaz ma wlasny canvas podgladu 3D (bez aria-label); canvas jazdy ma aria-label z RideView.
+    const canvas = page.locator("canvas[aria-label]");
     await expect(canvas.or(noGl)).toBeVisible({ timeout: 15_000 });
     test.skip(await noGl.isVisible(), "WebGL niedostepne w tej przegladarce (SwiftShader wylaczony)");
     await expect(canvas).toBeVisible();
@@ -37,9 +39,9 @@ test.describe("/e-rower", () => {
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: /Wracam/ }).click();
 
-    // koniec jazdy: widok 3D znika, wracamy do ekranu wyniku (strona z naglowkiem)
+    // koniec jazdy: widok 3D znika, wracamy do ekranu wyniku (pelnoekranowa aplikacja z sr-only h1)
     await expect(canvas).toHaveCount(0);
-    await expect(page.locator("h1").first()).toBeVisible();
+    await expect(page.locator("h1").first()).toBeAttached();
   });
 
   test("dotyk: sterowanie ekranowe pokazuje sie na urzadzeniu dotykowym", async ({ page, isMobile }) => {
