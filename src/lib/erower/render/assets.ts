@@ -10,7 +10,7 @@ export const MODEL_BASE = "/erower/models/";
 /** Pliki przyrody i terenu (drzewa, krzaki, trawa, kwiaty, kamienie, uprawy). Sciezki wzgledem MODEL_BASE. */
 export const NATURE_MODELS: string[] = [];
 /** Pliki postaci (rowerzysta, pies). Sciezki wzgledem MODEL_BASE. */
-export const CHARACTER_MODELS: string[] = [];
+export const CHARACTER_MODELS: string[] = ["characters/rider.glb", "characters/dog.glb"];
 
 let loader: GLTFLoader | null = null;
 const pending = new Map<string, Promise<GLTF>>();

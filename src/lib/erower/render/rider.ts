@@ -7,6 +7,11 @@ import * as THREE from "three";
 import type { BikeBuild, RideInput, RideState } from "../types";
 import { Mesher, triCount } from "./bike-mesh";
 import { buildBikeParts, CRANK_LENGTH } from "./bike-build";
+import { getModel } from "./assets";
+import { jointIK, legIK } from "./ik";
+import { RIDER_MODEL, createSkinnedRider, type RiderPose, type SkinnedRider } from "./rider-skin";
+
+export { jointIK, legIK };
 
 const THIGH = 0.4;
 const SHIN = 0.42;
@@ -15,45 +20,6 @@ const FORE_ARM = 0.28;
 const TORSO_LEN = 0.5;
 /** Kostka buta wzgledem srodka pedalu: kostka tuz nad piatka. */
 export const ANKLE = { y: 0.1, z: -0.04 };
-
-/** Kolano dla nogi z biodrem w `hip` i stopa w `foot` (plaszczyzna z = do przodu, y = w gore). Kolano zawsze do przodu. */
-export function legIK(
-  hip: { y: number; z: number },
-  foot: { y: number; z: number },
-  l1: number,
-  l2: number,
-): { y: number; z: number } {
-  const dz = foot.z - hip.z;
-  const dy = foot.y - hip.y;
-  const dist = Math.hypot(dz, dy);
-  // zbyt daleko / zbyt blisko: ograniczamy, zeby noga sie nie "zlamala" na NaN
-  const d = Math.min(Math.max(dist, Math.abs(l1 - l2) + 1e-3), l1 + l2 - 1e-3);
-  const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d);
-  const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
-  const ux = dist > 1e-6 ? dz / dist : 0;
-  const uy = dist > 1e-6 ? dy / dist : -1;
-  const baseZ = hip.z + ux * a;
-  const baseY = hip.y + uy * a;
-  // dwie symetryczne propozycje; wybieramy ta bardziej "do przodu"
-  const k1 = { z: baseZ - uy * h, y: baseY + ux * h };
-  const k2 = { z: baseZ + uy * h, y: baseY - ux * h };
-  return k1.z >= k2.z ? k1 : k2;
-}
-
-/** IK w 3D: staw (lokiec) lezy na plaszczyznie wyznaczonej osia a-b i wektorem `pole`. */
-export function jointIK(a: THREE.Vector3, b: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
-  const dir = b.clone().sub(a);
-  const dist = dir.length();
-  const dc = Math.min(Math.max(dist, Math.abs(l1 - l2) + 1e-3), l1 + l2 - 1e-3);
-  if (dist > 1e-6) dir.divideScalar(dist);
-  else dir.set(0, -1, 0);
-  const aa = (l1 * l1 - l2 * l2 + dc * dc) / (2 * dc);
-  const h = Math.sqrt(Math.max(0, l1 * l1 - aa * aa));
-  const perp = pole.clone().addScaledVector(dir, -pole.dot(dir));
-  if (perp.lengthSq() < 1e-8) perp.set(0, 0, 1).addScaledVector(dir, -dir.z);
-  perp.normalize();
-  return out.copy(a).addScaledVector(dir, aa).addScaledVector(perp, h);
-}
 
 export interface BikeModel {
   group: THREE.Group;
@@ -67,56 +33,10 @@ export interface BikeModel {
 const Y = new THREE.Vector3(0, 1, 0);
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-export function createBikeModel(build: BikeBuild): BikeModel {
-  const group = new THREE.Group();
-  const geometries: THREE.BufferGeometry[] = [];
-  // Jeden material z kolorami wierzcholkow dla calego modelu: mniej zmian stanu na telefonie.
-  // Gladkie cieniowanie: modele sa niskopoligonowe, ale kolo/rura bez fasetek wygladaja lepiej na ostrym ekranie.
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  let drawCalls = 0;
-  const keep = (g: THREE.BufferGeometry) => {
-    geometries.push(g);
-    return g;
-  };
-  const mk = (geo: THREE.BufferGeometry, parent: THREE.Object3D = group, name = "") => {
-    const mesh = new THREE.Mesh(keep(geo), material);
-    mesh.frustumCulled = false; // maly model, zawsze w kadrze; unikamy bledow culling przy ruchomych pivotach
-    mesh.name = name;
-    parent.add(mesh);
-    drawCalls++;
-    return mesh;
-  };
+type Mk = (geo: THREE.BufferGeometry, parent?: THREE.Object3D, name?: string) => THREE.Mesh;
 
-  const parts = buildBikeParts(build);
-  const { R, pivot, spec } = parts;
-  const bbY = spec.bbY;
-  const bbZ = spec.bbZ;
-
-  // --- czesci nieruchome i ruchome roweru
-  mk(parts.body, group, "body");
-  const steerGroup = new THREE.Group();
-  steerGroup.position.copy(pivot);
-  group.add(steerGroup);
-  mk(parts.steer, steerGroup, "steer");
-  const frontWheel = mk(parts.frontWheel, steerGroup, "frontWheel");
-  frontWheel.position.set(0, R, spec.front).sub(pivot);
-  const rearWheel = mk(parts.rearWheel, group, "rearWheel");
-  rearWheel.position.set(0, R, spec.rear);
-  const crank = mk(parts.crank, group, "crank");
-  crank.position.set(0, bbY, bbZ);
-
-  // pedaly z butami (nie obracaja sie z korba: zostaja poziomo)
-  const pedalGeo = (): THREE.BufferGeometry => {
-    const m = new Mesher();
-    m.box(0, 0, 0, 0.09, 0.02, 0.1, 0x1c1d20);
-    m.box(0, 0.055, 0.03, 0.1, 0.08, 0.26, 0x34363c); // but
-    m.box(0, 0.015, 0.03, 0.104, 0.025, 0.264, 0xe8e8ee); // biala podeszwa
-    m.box(0, 0.11, -0.03, 0.09, 0.07, 0.09, 0x34363c); // cholewka
-    return m.build();
-  };
-  const pedals = [mk(pedalGeo(), group, "pedal0"), mk(pedalGeo(), group, "pedal1")];
-
+/** Zastepcza postac z bryl (testy w node i gdy model sie nie zaladowal). */
+function buildBoxRider(group: THREE.Group, mk: Mk, seat: THREE.Vector3) {
   // --- jezdziec: kolory
   const hoodie = 0xe0702a;
   const hoodieDark = 0xb4571f;
@@ -126,7 +46,7 @@ export function createBikeModel(build: BikeBuild): BikeModel {
 
   // tulow (poczatek ukladu = biodra, +y wzdluz kregoslupa)
   const torsoGroup = new THREE.Group();
-  torsoGroup.position.copy(parts.hip);
+  torsoGroup.position.copy(seat);
   group.add(torsoGroup);
   const tm = new Mesher();
   tm.box(0, 0.0, 0, 0.34, 0.16, 0.24, jeans);
@@ -170,6 +90,124 @@ export function createBikeModel(build: BikeBuild): BikeModel {
   };
   const gloves = [mk(gloveGeo(), group, "fore-glove0"), mk(gloveGeo(), group, "fore-glove1")];
 
+
+  const tmpA = new THREE.Vector3();
+  const place = (mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3) => {
+    tmpA.copy(b).sub(a);
+    const len = tmpA.length();
+    mesh.position.copy(a).add(b).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(Y, tmpA.normalize());
+    mesh.scale.set(1, Math.max(len, 1e-3), 1);
+  };
+  const hipL = new THREE.Vector3();
+  const knee = new THREE.Vector3();
+  const ankle = new THREE.Vector3();
+  const shoulderW = new THREE.Vector3();
+  const handW = new THREE.Vector3();
+  const elbow = new THREE.Vector3();
+  const pole = new THREE.Vector3();
+
+  const update = (pose: RiderPose, pitch: number, roll: number, shiftX: number, headYaw: number, pitchBrake: number) => {
+    torsoGroup.rotation.set(pitch, 0, roll);
+    torsoGroup.position.x = shiftX;
+    torsoGroup.updateMatrix();
+    headGroup.rotation.set(-torsoGroup.rotation.x * 0.7 + pitchBrake * 0.1, headYaw, -torsoGroup.rotation.z * 0.5);
+
+    for (let i = 0; i < 2; i++) {
+      const sx = i === 0 ? 1 : -1;
+      // noga: biodro -> kolano (IK) -> kostka (nad pedalem)
+      hipL.set(sx * 0.09 + torsoGroup.position.x, seat.y - 0.03, seat.z);
+      ankle.set(sx * 0.15, pose.pedals[i].y + ANKLE.y, pose.pedals[i].z + ANKLE.z);
+      const kn = legIK({ y: hipL.y, z: hipL.z }, { y: ankle.y, z: ankle.z }, THIGH, SHIN);
+      knee.set(sx * 0.13, kn.y, kn.z);
+      place(thighs[i], hipL, knee);
+      place(shins[i], knee, ankle);
+
+      // reka: bark -> lokiec (IK) -> uchwyt
+      shoulderW.set(sx * 0.2, TORSO_LEN * 0.94, 0).applyMatrix4(torsoGroup.matrix);
+      handW.copy(pose.grips[i]);
+      handW.y += 0.008;
+      pole.set(sx * 0.55, -0.9, -0.5);
+      jointIK(shoulderW, handW, UPPER_ARM, FORE_ARM, pole, elbow);
+      place(uppers[i], shoulderW, elbow);
+      place(fores[i], elbow, handW);
+      gloves[i].position.copy(handW);
+    }
+  };
+  return { update };
+}
+
+export interface BikeModelOptions {
+  /** false = sam rower (podglad w garazu). */
+  rider?: boolean;
+}
+
+export function createBikeModel(build: BikeBuild, options: BikeModelOptions = {}): BikeModel {
+  const withRider = options.rider !== false;
+  const group = new THREE.Group();
+  const geometries: THREE.BufferGeometry[] = [];
+  // Jeden material z kolorami wierzcholkow dla calego modelu: mniej zmian stanu na telefonie.
+  // Gladkie cieniowanie: modele sa niskopoligonowe, ale kolo/rura bez fasetek wygladaja lepiej na ostrym ekranie.
+  // Phong z lekkim polyskiem: lakier i chrom lapia swiatlo, rower nie wyglada jak z tektury.
+  const material = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x3c3c3c, shininess: 45 });
+  const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  let drawCalls = 0;
+  const keep = (g: THREE.BufferGeometry) => {
+    geometries.push(g);
+    return g;
+  };
+  const mk = (geo: THREE.BufferGeometry, parent: THREE.Object3D = group, name = "") => {
+    const mesh = new THREE.Mesh(keep(geo), material);
+    mesh.frustumCulled = false; // maly model, zawsze w kadrze; unikamy bledow culling przy ruchomych pivotach
+    mesh.name = name;
+    parent.add(mesh);
+    drawCalls++;
+    return mesh;
+  };
+
+  const parts = buildBikeParts(build);
+  const { R, pivot, spec } = parts;
+  const bbY = spec.bbY;
+  const bbZ = spec.bbZ;
+
+  // --- czesci nieruchome i ruchome roweru
+  mk(parts.body, group, "body");
+  const steerGroup = new THREE.Group();
+  steerGroup.position.copy(pivot);
+  group.add(steerGroup);
+  mk(parts.steer, steerGroup, "steer");
+  const frontWheel = mk(parts.frontWheel, steerGroup, "frontWheel");
+  frontWheel.position.set(0, R, spec.front).sub(pivot);
+  const rearWheel = mk(parts.rearWheel, group, "rearWheel");
+  rearWheel.position.set(0, R, spec.rear);
+  const crank = mk(parts.crank, group, "crank");
+  crank.position.set(0, bbY, bbZ);
+
+  // gotowy model rowerzysty (po preloadRideAssets); bez niego rysujemy klockowa postac
+  const gltf = withRider ? getModel(RIDER_MODEL) : undefined;
+  const skinned: SkinnedRider | null = gltf ? createSkinnedRider(gltf) : null;
+  if (skinned) {
+    group.add(skinned.group);
+    skinned.group.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) drawCalls++;
+    });
+  }
+
+  // pedaly (nie obracaja sie z korba: zostaja poziomo); klockowa postac ma buty w pedale
+  const pedalGeo = (): THREE.BufferGeometry => {
+    const m = new Mesher();
+    m.rbox(0, 0, 0, 0.1, 0.028, 0.105, 0x24262b, 0.008);
+    for (const z of [-0.05, 0.05]) m.rbox(0, 0, z, 0.094, 0.036, 0.012, 0xf0a020, 0.004); // odblaski
+    if (skinned || !withRider) return m.build();
+    m.box(0, 0.055, 0.03, 0.1, 0.08, 0.26, 0x34363c); // but
+    m.box(0, 0.015, 0.03, 0.104, 0.025, 0.264, 0xe8e8ee); // biala podeszwa
+    m.box(0, 0.11, -0.03, 0.09, 0.07, 0.09, 0x34363c); // cholewka
+    return m.build();
+  };
+  const pedals = [mk(pedalGeo(), group, "pedal0"), mk(pedalGeo(), group, "pedal1")];
+
+  const riderBody = skinned || !withRider ? null : buildBoxRider(group, mk, parts.hip);
+
   // --- cien: ciemny owal na ziemi (czesc modelu, wiec idzie z rowerem)
   const shadowGeo = keep(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2));
   const shadow = new THREE.Mesh(shadowGeo, shadowMat);
@@ -182,18 +220,18 @@ export function createBikeModel(build: BikeBuild): BikeModel {
   drawCalls++;
 
   // --- dobor poczatkowego pochylenia tulowia: im dalej uchwyty, tym nizej pochylony (zeby rece siegaly)
-  const shoulderOf = (pitch: number, side: number, out: THREE.Vector3) => {
-    const c = Math.cos(pitch);
-    const s = Math.sin(pitch);
-    return out.set(side * 0.2, 0.47 * c, 0.47 * s).add(parts.hip);
-  };
-  let basePitch = spec.pitch;
+  const torsoLen = skinned ? skinned.torsoLength : 0.47;
+  const shoulderX = skinned ? skinned.shoulderHalf : 0.2;
+  const reachMax = skinned ? skinned.armLength * 0.93 + 0.06 : (UPPER_ARM + FORE_ARM) * 0.92;
+  const shoulderOf = (pitch: number, side: number, out: THREE.Vector3) => out.set(side * shoulderX, torsoLen * Math.cos(pitch), torsoLen * Math.sin(pitch)).add(parts.hip);
+  // model postaci siedzi nieco bardziej wyprostowany niz wynika z samej ramy (wyglada swobodniej)
+  let basePitch = skinned ? spec.pitch * 0.5 : spec.pitch;
   {
     const tmp = new THREE.Vector3();
-    for (let p = spec.pitch; p <= 1.35; p += 0.05) {
+    for (let p = basePitch; p <= 1.35; p += 0.05) {
       basePitch = p;
       const reach = Math.max(shoulderOf(p, 1, tmp).distanceTo(parts.grips[0]), shoulderOf(p, -1, tmp).distanceTo(parts.grips[1]));
-      if (reach <= (UPPER_ARM + FORE_ARM) * 0.92) break;
+      if (reach <= reachMax) break;
     }
   }
 
@@ -206,6 +244,14 @@ export function createBikeModel(build: BikeBuild): BikeModel {
   let headYaw = 0;
   const hipL = new THREE.Vector3();
   const tmpA = new THREE.Vector3();
+  const pose: RiderPose = {
+    hip: new THREE.Vector3(),
+    pitch: 0,
+    roll: 0,
+    headYaw: 0,
+    grips: [new THREE.Vector3(), new THREE.Vector3()],
+    pedals: [new THREE.Vector3(), new THREE.Vector3()],
+  };
   const place = (mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3) => {
     tmpA.copy(b).sub(a);
     const len = tmpA.length();
@@ -239,42 +285,36 @@ export function createBikeModel(build: BikeBuild): BikeModel {
     // tulow: pochylenie bazowe + bujanie przy pedalowaniu + odchylenie do tylu przy hamowaniu
     pitchBrake += (clamp01(input.brake) - pitchBrake) * k(6);
     sway += ((pedaling ? 1 : 0) - sway) * k(4);
-    torsoGroup.rotation.set(
-      basePitch + Math.sin(crankAngle * 2) * 0.02 * sway - pitchBrake * 0.2,
-      0,
-      state.lean * 0.25 + Math.cos(crankAngle) * 0.025 * sway,
-    );
-    torsoGroup.position.x = Math.cos(crankAngle) * 0.008 * sway;
-    torsoGroup.updateMatrix();
-    // glowa: patrzy lekko w zakret (obrot w prawo = ujemny kat y) i zawsze do przodu mimo pochylenia tulowia
+    const pitch = basePitch + Math.sin(crankAngle * 2) * 0.02 * sway - pitchBrake * 0.2 + Math.min(state.speed, 12) * 0.006;
+    const roll = state.lean * 0.25 + Math.cos(crankAngle) * 0.025 * sway;
+    const shiftX = Math.cos(crankAngle) * 0.008 * sway;
+    // glowa: patrzy lekko w zakret (obrot w prawo = ujemny kat y)
     headYaw += (-steerCur * 0.4 - headYaw) * k(5);
-    headGroup.rotation.set(-torsoGroup.rotation.x * 0.7 + pitchBrake * 0.1, headYaw, -torsoGroup.rotation.z * 0.5);
 
     for (let i = 0; i < 2; i++) {
       const sx = i === 0 ? 1 : -1;
       const ang = crankAngle + (i === 0 ? 0 : Math.PI);
-      const py = bbY + Math.sin(ang) * CRANK_LENGTH;
-      const pz = bbZ + Math.cos(ang) * CRANK_LENGTH;
-      pedals[i].position.set(sx * 0.15, py, pz);
-      // noga: biodro -> kolano (IK) -> kostka (nad pedalem)
-      hipL.set(sx * 0.09 + torsoGroup.position.x, parts.hip.y - 0.03, parts.hip.z);
-      ankle.set(sx * 0.15, py + ANKLE.y, pz + ANKLE.z);
-      const kn = legIK({ y: hipL.y, z: hipL.z }, { y: ankle.y, z: ankle.z }, THIGH, SHIN);
-      knee.set(sx * 0.13, kn.y, kn.z);
-      place(thighs[i], hipL, knee);
-      place(shins[i], knee, ankle);
+      pedals[i].position.set(sx * 0.15, bbY + Math.sin(ang) * CRANK_LENGTH, bbZ + Math.cos(ang) * CRANK_LENGTH);
+      // uchwyt obraca sie razem z kierownica
+      pose.grips[i].copy(parts.grips[i]).sub(pivot).applyAxisAngle(Y, steerGroup.rotation.y).add(pivot);
+      pose.pedals[i].copy(pedals[i].position);
+    }
 
-      // reka: bark -> lokiec (IK) -> uchwyt, ktory obraca sie razem z kierownica
-      shoulderW.set(sx * 0.2, TORSO_LEN * 0.94, 0).applyMatrix4(torsoGroup.matrix);
-      handW.copy(parts.grips[i]).sub(pivot).applyAxisAngle(Y, steerGroup.rotation.y).add(pivot);
-      handW.y += 0.008;
-      pole.set(sx * 0.55, -0.9, -0.5);
-      jointIK(shoulderW, handW, UPPER_ARM, FORE_ARM, pole, elbow);
-      place(uppers[i], shoulderW, elbow);
-      place(fores[i], elbow, handW);
-      gloves[i].position.copy(handW);
+    if (skinned) {
+      pose.hip.copy(parts.hip);
+      pose.hip.x += shiftX;
+      // kat barkow modelu to ok. 80% sumy obrotow trzech kosci kregoslupa
+      pose.pitch = pitch / 0.8;
+      pose.roll = roll;
+      pose.headYaw = headYaw;
+      skinned.pose(group, pose);
+    } else {
+      riderBody?.update(pose, pitch, roll, shiftX, headYaw, pitchBrake);
     }
   };
+
+  // poza spoczynkowa od razu: podglad w garazu nie wola update(), a pedaly i postac nie moga lezec w punkcie (0,0,0)
+  update({ speed: 0, lean: 0, stamina: 1 } as RideState, { steer: 0, pedal: 0, brake: 0, assist: 0 }, 0);
 
   const triangles = group.children.reduce((sum, c) => sum + countTris(c), 0);
 
@@ -282,6 +322,7 @@ export function createBikeModel(build: BikeBuild): BikeModel {
     for (const g of geometries) g.dispose();
     material.dispose();
     shadowMat.dispose();
+    skinned?.dispose();
   };
 
   return { group, update, dispose, info: { triangles, drawCalls } };
