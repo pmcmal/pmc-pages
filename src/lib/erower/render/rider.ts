@@ -130,7 +130,9 @@ export function createBikeModel(build: BikeBuild): BikeModel {
   group.add(torsoGroup);
   const tm = new Mesher();
   tm.box(0, 0.0, 0, 0.34, 0.16, 0.24, jeans);
-  tm.add(new THREE.CylinderGeometry(0.5, 0.4, 0.5, 8, 1), hoodie, new THREE.Matrix4().compose(new THREE.Vector3(0, 0.3, 0), new THREE.Quaternion(), new THREE.Vector3(0.46, 1, 0.3)));
+  tm.add(new THREE.CylinderGeometry(0.5, 0.4, 0.5, 14, 2), hoodie, new THREE.Matrix4().compose(new THREE.Vector3(0, 0.3, 0), new THREE.Quaternion(), new THREE.Vector3(0.46, 1, 0.3)));
+  // barki: kule na koncach ramion, zeby tulow nie konczyl sie plaskim walcem
+  for (const sx of [-1, 1]) tm.shape(new THREE.SphereGeometry(1, 8, 6), hoodie, new THREE.Vector3(sx * 0.2, 0.47, 0), new THREE.Vector3(0.07, 0.065, 0.07));
   tm.box(0, 0.12, 0.13, 0.26, 0.1, 0.03, hoodieDark); // kieszen kangurka
   tm.box(0, 0.55, -0.09, 0.2, 0.09, 0.1, hoodieDark); // kaptur
   tm.add(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 6, 1), skin, new THREE.Matrix4().makeTranslation(0, 0.57, 0.01));
@@ -139,8 +141,8 @@ export function createBikeModel(build: BikeBuild): BikeModel {
   headGroup.position.set(0, 0.62, 0.02);
   torsoGroup.add(headGroup);
   const hm = new Mesher();
-  hm.shape(new THREE.IcosahedronGeometry(1, 1), skin, new THREE.Vector3(0, 0.11, 0), new THREE.Vector3(0.1, 0.115, 0.12));
-  hm.shape(new THREE.SphereGeometry(1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), capRed, new THREE.Vector3(0, 0.145, -0.005), new THREE.Vector3(0.112, 0.095, 0.13));
+  hm.shape(new THREE.IcosahedronGeometry(1, 2), skin, new THREE.Vector3(0, 0.11, 0), new THREE.Vector3(0.1, 0.115, 0.12));
+  hm.shape(new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), capRed, new THREE.Vector3(0, 0.145, -0.005), new THREE.Vector3(0.112, 0.095, 0.13));
   hm.box(0, 0.138, 0.125, 0.15, 0.012, 0.09, 0xa02a22); // daszek
   hm.box(0, 0.07, 0.115, 0.022, 0.03, 0.025, 0xc99a78); // nos
   hm.box(0.04, 0.105, 0.112, 0.02, 0.016, 0.01, 0x1c1d20);
@@ -152,13 +154,21 @@ export function createBikeModel(build: BikeBuild): BikeModel {
   // konczyny: walce o jednostkowej wysokosci, rozciagane na dlugosc kosci
   const limb = (rA: number, rB: number, color: number, name: string) => {
     const m = new Mesher();
-    m.add(new THREE.CylinderGeometry(rB, rA, 1, 7, 1), color);
+    m.add(new THREE.CylinderGeometry(rB, rA, 1, 10, 1), color);
     return mk(m.build(), group, name);
   };
   const thighs = [limb(0.075, 0.058, jeans, "thigh0"), limb(0.075, 0.058, jeans, "thigh1")];
   const shins = [limb(0.058, 0.045, jeans, "shin0"), limb(0.058, 0.045, jeans, "shin1")];
   const uppers = [limb(0.055, 0.047, hoodie, "upper0"), limb(0.055, 0.047, hoodie, "upper1")];
   const fores = [limb(0.047, 0.04, hoodie, "fore0"), limb(0.047, 0.04, hoodie, "fore1")];
+
+  // rekawiczki: male kule na koncu przedramion (ustawiane co klatke w miejscu uchwytu)
+  const gloveGeo = () => {
+    const m = new Mesher();
+    m.shape(new THREE.SphereGeometry(1, 8, 6), 0x2a2d34, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.036, 0.034, 0.045));
+    return m.build();
+  };
+  const gloves = [mk(gloveGeo(), group, "fore-glove0"), mk(gloveGeo(), group, "fore-glove1")];
 
   // --- cien: ciemny owal na ziemi (czesc modelu, wiec idzie z rowerem)
   const shadowGeo = keep(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2));
@@ -262,6 +272,7 @@ export function createBikeModel(build: BikeBuild): BikeModel {
       jointIK(shoulderW, handW, UPPER_ARM, FORE_ARM, pole, elbow);
       place(uppers[i], shoulderW, elbow);
       place(fores[i], elbow, handW);
+      gloves[i].position.copy(handW);
     }
   };
 
