@@ -5,7 +5,7 @@
 // komunikat, zmiana jakosci.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Minus, Pause, Plus, Volume2, VolumeX } from "lucide-react";
+import { BatteryFull, FastForward, Flag, Minus, Pause, Plus, Volume2, VolumeX, Zap } from "lucide-react";
 import { RideInputController } from "../input";
 import { RideAudio, loadSoundEnabled, storeSoundEnabled } from "../render/audio";
 import type { QualityLevel } from "../render/quality";
@@ -13,6 +13,7 @@ import { RideScene } from "../render/scene";
 import { toGameKm, toGameMeters } from "../scale";
 import { createRide, stepRide, summarize } from "../sim/ride";
 import type { Track } from "../track";
+import { loadTimeScale, nextTimeScale, storeTimeScale, type TimeScale } from "../time-scale";
 import type { BikeBuild, BikeStats, RideContext, RideState, RideSummary } from "../types";
 
 export interface RideViewProps {
@@ -47,6 +48,8 @@ interface HudEls {
   stamina?: HTMLElement | null;
   power?: HTMLElement | null;
   next?: HTMLElement | null;
+  nextBar?: HTMLElement | null;
+  dots?: HTMLElement | null;
 }
 
 // Dystans z toru jest w metrach swiata; gracz widzi jednostki gry (scale.ts).
@@ -76,6 +79,8 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
   const [messages, setMessages] = useState<Message[]>([]);
   const [touch] = useState(detectTouch);
   const [portrait, setPortrait] = useState(false);
+  const [timeScale, setTimeScaleState] = useState<TimeScale>(loadTimeScale);
+  const timeScaleRef = useRef<TimeScale>(timeScale);
   const msgId = useRef(0);
   const lastMsg = useRef({ text: "", at: 0 });
   const msgTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
@@ -102,6 +107,13 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
     );
   }, []);
 
+  const cycleTimeScale = useCallback(() => {
+    const next = nextTimeScale(timeScaleRef.current);
+    timeScaleRef.current = next;
+    setTimeScaleState(next);
+    storeTimeScale(next);
+  }, []);
+
   const setPaused = useCallback((value: boolean) => {
     pausedRef.current = value;
     setPausedState(value);
@@ -118,8 +130,7 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
     const ctx: RideContext = { stats: st, track: tr };
 
     const canvas = document.createElement("canvas");
-    canvas.className = "block"; // rozmiar i polozenie ustawia RideScene (calkowite skalowanie)
-    canvas.style.imageRendering = "pixelated";
+    canvas.className = "block h-full w-full"; // wypelnia hosta; bufor i dpr ustawia RideScene
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", tRef.current("erower.ride.canvasLabel"));
     host.appendChild(canvas);
@@ -169,6 +180,12 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(host);
+
+    // F: przyspieszenie jazdy (x1/x2/x10), tak jak przycisk w rogu
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === "KeyF" && !e.repeat && !pausedRef.current) cycleTimeScale();
+    };
+    window.addEventListener("keydown", onKey);
 
     const onVisibility = () => {
       if (document.hidden) setPaused(true);
@@ -223,12 +240,23 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
       if (h.wh) h.wh.textContent = String(Math.round(state.energyWh));
       if (h.speed) h.speed.textContent = String(Math.round(state.speed * 3.6));
       if (h.km) h.km.textContent = toGameKm(state.s).toFixed(2);
-      if (h.assist) h.assist.textContent = `${state.assist}/5`;
+      if (h.assist) h.assist.textContent = String(state.assist);
+      if (h.dots) {
+        const kids = h.dots.children;
+        for (let i = 0; i < kids.length; i++) (kids[i] as HTMLElement).style.opacity = i < state.assist ? "1" : "0.25";
+      }
       if (h.stamina) h.stamina.style.width = `${Math.max(0, Math.min(1, state.stamina)) * 100}%`;
       if (h.power) h.power.textContent = String(Math.round(state.motorPower));
       if (h.next) {
-        const next = tr.checkpoints.find((c) => c.s > state.s);
+        const i = tr.checkpoints.findIndex((c) => c.s > state.s);
+        const next = i >= 0 ? tr.checkpoints[i] : undefined;
         h.next.textContent = next ? `${placeNames[next.id] ?? next.id} · ${fmtDistance(next.s - state.s)}` : tRef.current("erower.ride.hud.nextNone");
+        if (h.nextBar) {
+          // postep od poprzedniego punktu (albo startu) do nastepnego
+          const from = i > 0 ? tr.checkpoints[i - 1].s : 0;
+          const p = next ? (state.s - from) / Math.max(1, next.s - from) : 1;
+          h.nextBar.style.width = `${Math.max(0, Math.min(1, p)) * 100}%`;
+        }
       }
     };
     updateHud();
@@ -239,9 +267,12 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
       last = now;
       if (pausedRef.current || done) return;
 
-      acc += frameDt;
+      // Przyspieszenie: wiecej krokow tym samym STEP, wiec fizyka i wynik sa jak w x1.
+      const scale = timeScaleRef.current;
+      acc += frameDt * scale;
+      const maxSteps = MAX_STEPS * scale;
       let steps = 0;
-      while (acc >= STEP && steps < MAX_STEPS) {
+      while (acc >= STEP && steps < maxSteps) {
         input = controller.read();
         stepRide(state, input, STEP, ctx);
         for (const ev of state.events) handleEvent(ev);
@@ -249,7 +280,7 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
         steps++;
         if (state.finished) break;
       }
-      if (steps === MAX_STEPS) acc = 0; // po dlugiej przerwie nie nadganiamy
+      if (steps === maxSteps) acc = 0; // po dlugiej przerwie nie nadganiamy
 
       scene.frame(state, input, frameDt);
       audio.update(state, st.maxWheelPower);
@@ -268,6 +299,7 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
+      window.removeEventListener("keydown", onKey);
       controller.detach();
       controllerRef.current = null;
       audio.dispose();
@@ -286,6 +318,14 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
   useEffect(() => {
     if (paused) resumeRef.current?.focus();
   }, [paused]);
+
+  // Podpowiedz "obroc telefon" znika po kilku sekundach: w pionie da sie jechac,
+  // a staly baner zaslanial droge.
+  const [rotateHint, setRotateHint] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setRotateHint(false), 4500);
+    return () => clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     if (!touch) return;
@@ -336,74 +376,137 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
   const setRef = (key: keyof HudEls) => (el: HTMLElement | null) => {
     hud.current[key] = el;
   };
-  const chip = "rounded bg-black/45 px-2 py-1 backdrop-blur-[1px]";
+  const card = "rounded-2xl bg-black/40 px-3 py-2 shadow-lg ring-1 ring-white/10 backdrop-blur-md";
+  const assistBtn = "flex h-10 w-10 items-center justify-center rounded-full bg-white/15 active:scale-95 active:bg-white/30";
+  const bumpAssist = (d: number) => {
+    const c = controllerRef.current;
+    if (c) c.setAssist(c.assist + d);
+  };
+  const roundBtn =
+    "flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md active:scale-95 hover:bg-black/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300";
 
   return (
     <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: "none" }}>
       <div ref={hostRef} className="absolute inset-0 overflow-hidden" />
 
-      {/* HUD */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap items-start gap-2 p-2 text-xs font-semibold [text-shadow:0_1px_2px_#000] sm:text-sm">
-        <div className={chip} aria-label={t("erower.ride.hud.battery")}>
-          <div className="flex items-baseline gap-2">
-            <span className="opacity-80">{t("erower.ride.hud.battery")}</span>
-            <span ref={setRef("pct")} className="text-base font-bold tabular-nums">100%</span>
-            <span className="opacity-80 tabular-nums"><span ref={setRef("wh")}>0</span> {t("erower.ride.hud.wh")}</span>
+      {/* HUD: kompaktowe karty jak w grze mobilnej. Lewo: bateria + sily, srodek: predkosc
+          i cel z paskiem postepu, prawo: przyspieszenie i pauza. Wartosci pisze updateHud przez refy. */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 grid grid-cols-[1fr_auto_1fr] items-start gap-2 p-2 text-white [text-shadow:0_1px_2px_rgba(0,0,0,.6)]"
+        style={{
+          paddingTop: "max(0.5rem, env(safe-area-inset-top))",
+          paddingLeft: "max(0.5rem, env(safe-area-inset-left))",
+          paddingRight: "max(0.5rem, env(safe-area-inset-right))",
+        }}
+      >
+        <div className={`${card} w-fit min-w-[7.5rem] max-w-[11rem]`} aria-label={t("erower.ride.hud.battery")}>
+          <div className="flex items-center gap-1.5">
+            <BatteryFull className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
+            <span ref={setRef("pct")} className="text-lg font-black tabular-nums leading-none">100%</span>
+            <span className="ml-auto whitespace-nowrap text-[11px] opacity-75 tabular-nums">
+              <span ref={setRef("wh")}>0</span> {t("erower.ride.hud.wh")}
+            </span>
           </div>
-          <div className="mt-1 h-2 w-36 overflow-hidden rounded-sm bg-white/25 sm:w-44">
-            <div ref={setRef("bar")} className="h-full w-full" style={{ background: "#4ade80" }} />
+          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/20">
+            <div ref={setRef("bar")} className="h-full w-full rounded-full" style={{ background: "#4ade80" }} />
           </div>
-        </div>
-        <div className={chip}>
-          <span ref={setRef("speed")} className="text-xl font-bold tabular-nums sm:text-2xl">0</span>{" "}
-          <span className="opacity-80">{t("erower.ride.hud.kmh")}</span>
-        </div>
-        <div className={chip}>
-          <span className="opacity-80">{t("erower.ride.hud.distance")} </span>
-          <span ref={setRef("km")} className="tabular-nums">0.00</span> {t("erower.ride.hud.km")}
-        </div>
-        <div className={chip}>
-          <span className="opacity-80">{t("erower.ride.hud.assist")} </span>
-          <span ref={setRef("assist")} className="tabular-nums">2/5</span>
-        </div>
-        <div className={chip}>
-          <span className="opacity-80">{t("erower.ride.hud.power")} </span>
-          <span ref={setRef("power")} className="tabular-nums">0</span> {t("erower.ride.hud.watt")}
-        </div>
-        <div className={`${chip} min-w-[7rem]`}>
-          <div className="opacity-80">{t("erower.ride.hud.stamina")}</div>
-          <div className="mt-1 h-2 overflow-hidden rounded-sm bg-white/25">
-            <div ref={setRef("stamina")} className="h-full w-full bg-sky-300" />
+          <div className="mt-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide opacity-80">
+            <span>{t("erower.ride.hud.stamina")}</span>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/20">
+              <div ref={setRef("stamina")} className="h-full w-full rounded-full bg-sky-300" />
+            </div>
           </div>
         </div>
-        <div className={`${chip} max-w-[60vw]`}>
-          <span className="opacity-80">{t("erower.ride.hud.next")}: </span>
-          <span ref={setRef("next")} />
+
+        <div className="flex flex-col items-center gap-1.5">
+          <div className={`${card} flex min-w-[6.5rem] flex-col items-center px-4 py-1.5`}>
+            <div className="flex items-baseline gap-1">
+              <span ref={setRef("speed")} className="text-4xl font-black tabular-nums leading-none">0</span>
+              <span className="text-xs font-semibold opacity-80">{t("erower.ride.hud.kmh")}</span>
+            </div>
+            <div className="mt-0.5 flex items-center gap-2 whitespace-nowrap text-[11px] font-semibold tabular-nums opacity-85">
+              <span>
+                <span ref={setRef("km")}>0.00</span> {t("erower.ride.hud.km")}
+              </span>
+              <span className="flex items-center gap-0.5" aria-label={t("erower.ride.hud.power")}>
+                <Zap className="h-3 w-3 text-amber-300" aria-hidden />
+                <span ref={setRef("power")}>0</span>
+                {t("erower.ride.hud.watt")}
+              </span>
+            </div>
+          </div>
+          <div className={`${card} w-[min(16rem,44vw)] px-3 py-1`}>
+            <div className="flex items-center gap-1.5 text-xs font-semibold">
+              <Flag className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden />
+              <span className="sr-only">{t("erower.ride.hud.next")}: </span>
+              <span ref={setRef("next")} className="truncate" />
+            </div>
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/20">
+              <div ref={setRef("nextBar")} className="h-full w-0 rounded-full bg-amber-300" />
+            </div>
+          </div>
+        </div>
+
+        <div className="pointer-events-auto flex flex-col-reverse items-end justify-end gap-2 min-[560px]:flex-row min-[560px]:items-start">
+          <button
+            type="button"
+            onClick={cycleTimeScale}
+            aria-label={t("erower.ride.hud.timeScale", { x: timeScale })}
+            title={`${t("erower.ride.hud.timeScale", { x: timeScale })} (F)`}
+            className={`${roundBtn} w-auto gap-1 px-3 text-sm font-black tabular-nums ${timeScale > 1 ? "bg-amber-400/90 text-black hover:bg-amber-300" : ""}`}
+          >
+            <FastForward className="h-4 w-4" aria-hidden />×{timeScale}
+          </button>
+          <button
+            type="button"
+            onClick={() => setPaused(true)}
+            aria-label={t("erower.ride.hud.pause")}
+            title={`${t("erower.ride.hud.pause")} (Esc)`}
+            className={roundBtn}
+          >
+            <Pause className="h-5 w-5" aria-hidden />
+          </button>
         </div>
       </div>
 
-      {/* Przycisk pauzy */}
-      <button
-        type="button"
-        onClick={() => setPaused(true)}
-        aria-label={t("erower.ride.hud.pause")}
-        title={`${t("erower.ride.hud.pause")} (Esc)`}
-        className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded bg-black/55 text-white hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
+      {/* Wspomaganie: kropki 0-5. Na dotyku z przyciskami -/+ po bokach, nad pedalem;
+          na komputerze sam wskaznik na dole posrodku (zmiana klawiszami Q/E lub 1-5). */}
+      <div
+        className={`absolute flex items-center gap-2 text-white ${card} ${
+          touch ? "pointer-events-auto bottom-[8.25rem] right-3 px-1.5 py-1" : "pointer-events-none bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5"
+        }`}
+        style={{ marginBottom: "env(safe-area-inset-bottom)", marginRight: touch ? "env(safe-area-inset-right)" : undefined }}
       >
-        <Pause className="h-5 w-5" aria-hidden />
-      </button>
+        {touch && (
+          <button type="button" aria-label={t("erower.ride.touch.assistDown")} className={assistBtn} onClick={() => bumpAssist(-1)}>
+            <Minus className="h-4 w-4" aria-hidden />
+          </button>
+        )}
+        <span className="text-[10px] font-semibold uppercase tracking-wide opacity-80">{t("erower.ride.hud.assist")}</span>
+        <span ref={setRef("dots")} className="flex gap-1" aria-hidden>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span key={i} className="h-2.5 w-2.5 rounded-full bg-amber-300" style={{ opacity: i < 2 ? 1 : 0.25 }} />
+          ))}
+        </span>
+        <span ref={setRef("assist")} className="sr-only">2</span>
+        {touch && (
+          <button type="button" aria-label={t("erower.ride.touch.assistUp")} className={assistBtn} onClick={() => bumpAssist(1)}>
+            <Plus className="h-4 w-4" aria-hidden />
+          </button>
+        )}
+      </div>
 
       {/* Komunikaty zdarzen */}
-      <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-1/4 flex flex-col items-center gap-1">
+      <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-[30%] flex flex-col items-center gap-1">
         {messages.map((m) => (
-          <div key={m.id} className="rounded bg-black/60 px-3 py-1 text-lg font-bold text-amber-200 [text-shadow:0_1px_2px_#000] sm:text-2xl">
+          <div key={m.id} className="rounded-2xl bg-black/50 px-4 py-1.5 text-lg font-black text-amber-200 shadow-lg backdrop-blur-md [text-shadow:0_1px_2px_#000] sm:text-2xl">
             {m.text}
           </div>
         ))}
       </div>
 
-      {touch && portrait && (
-        <div className="pointer-events-none absolute inset-x-0 top-16 mx-auto w-fit max-w-[90vw] rounded bg-amber-300 px-3 py-2 text-center text-sm font-semibold text-black">
+      {touch && portrait && rotateHint && (
+        <div className="pointer-events-none absolute inset-x-0 top-[40%] mx-auto w-fit max-w-[85vw] rounded-2xl bg-amber-300/95 px-4 py-2 text-center text-sm font-semibold text-black shadow-lg">
           {t("erower.ride.rotate")}
         </div>
       )}
@@ -503,19 +606,16 @@ const TouchControls = ({ controllerRef }: TouchControlsProps) => {
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
   });
 
-  const btn = "flex items-center justify-center rounded-xl border border-white/40 bg-black/50 font-bold text-white active:bg-white/30 select-none";
-
-  const bump = (d: number) => {
-    const c = controllerRef.current;
-    if (c) c.setAssist(c.assist + d);
-  };
+  const btn =
+    "flex select-none items-center justify-center rounded-full font-black text-white shadow-xl ring-1 ring-white/25 backdrop-blur-md transition-transform active:scale-95";
+  const safe = { marginBottom: "env(safe-area-inset-bottom)" };
 
   return (
     <>
       {/* lewy kciuk: pozioma galka skretu */}
       <div
-        className="absolute bottom-3 left-3 flex h-28 w-[42vw] max-w-sm items-center justify-center rounded-2xl border border-white/30 bg-black/30"
-        style={{ touchAction: "none" }}
+        className="absolute bottom-3 left-3 flex h-24 w-[min(40vw,22rem)] items-center justify-center rounded-full bg-black/30 ring-1 ring-white/20 backdrop-blur-md"
+        style={{ touchAction: "none", ...safe, marginLeft: "env(safe-area-inset-left)" }}
         onPointerDown={onSteerDown}
         onPointerMove={onSteerMove}
         onPointerUp={onSteerEnd}
@@ -524,24 +624,21 @@ const TouchControls = ({ controllerRef }: TouchControlsProps) => {
         aria-label={t("erower.ride.touch.steer")}
       >
         <div className="absolute h-1 w-3/4 rounded bg-white/30" />
-        <div ref={knobRef} className="h-14 w-14 rounded-full border-2 border-white/70 bg-white/35" />
-        <span className="pointer-events-none absolute bottom-1 text-[10px] opacity-70">{t("erower.ride.touch.steer")}</span>
+        <div ref={knobRef} className="h-14 w-14 rounded-full bg-white/40 shadow-lg ring-2 ring-white/70" />
+        <span className="pointer-events-none absolute bottom-1.5 text-[10px] font-semibold uppercase tracking-wide opacity-70">{t("erower.ride.touch.steer")}</span>
       </div>
 
-      {/* prawa strona: pedaluj (duzy), hamulec, wspomaganie */}
-      <div className="absolute bottom-3 right-3 flex items-end gap-2">
-        <div className="flex flex-col gap-2">
-          <button type="button" aria-label={t("erower.ride.touch.assistUp")} className={`${btn} h-12 w-12`} onClick={() => bump(1)}>
-            <Plus className="h-5 w-5" aria-hidden />
-          </button>
-          <button type="button" aria-label={t("erower.ride.touch.assistDown")} className={`${btn} h-12 w-12`} onClick={() => bump(-1)}>
-            <Minus className="h-5 w-5" aria-hidden />
-          </button>
-        </div>
-        <button type="button" className={`${btn} h-24 w-20 text-sm`} style={{ touchAction: "none" }} {...hold("brake")}>
+      {/* prawa strona: hamulec i duzy pedal (wspomaganie -/+ jest nad nimi, w HUD) */}
+      <div className="absolute bottom-3 right-3 flex items-end gap-2.5" style={{ ...safe, marginRight: "env(safe-area-inset-right)" }}>
+        <button type="button" className={`${btn} h-[4.5rem] w-[4.5rem] bg-black/45 text-sm`} style={{ touchAction: "none" }} {...hold("brake")}>
           {t("erower.ride.touch.brake")}
         </button>
-        <button type="button" className={`${btn} h-28 w-32 bg-amber-500/60 text-lg`} style={{ touchAction: "none" }} {...hold("pedal")}>
+        <button
+          type="button"
+          className={`${btn} h-28 w-28 bg-gradient-to-b from-amber-400/90 to-orange-500/90 text-lg text-black ring-amber-200/60`}
+          style={{ touchAction: "none" }}
+          {...hold("pedal")}
+        >
           {t("erower.ride.touch.pedal")}
         </button>
       </div>

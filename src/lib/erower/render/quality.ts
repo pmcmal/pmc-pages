@@ -3,8 +3,8 @@
 export type QualityLevel = "low" | "medium" | "high";
 
 export interface QualitySettings {
-  /** Wysokosc wewnetrznego bufora [px]; szerokosc wynika z proporcji okna. */
-  height: number;
+  /** Gorny limit devicePixelRatio (render w pelnej rozdzielczosci urzadzenia, ale z sufitem). */
+  maxDpr: number;
   /** Zasieg widzenia [m] (mgla konczy sie tuz przed nim). */
   range: number;
   /** Mnoznik gestosci drzew. */
@@ -12,9 +12,9 @@ export interface QualitySettings {
 }
 
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
-  low: { height: 270, range: 280, trees: 0.45 },
-  medium: { height: 360, range: 460, trees: 0.8 },
-  high: { height: 450, range: 680, trees: 1.1 },
+  low: { maxDpr: 1, range: 280, trees: 0.45 },
+  medium: { maxDpr: 1.5, range: 460, trees: 0.8 },
+  high: { maxDpr: 2, range: 680, trees: 1.1 },
 };
 
 export const QUALITY_ORDER: readonly QualityLevel[] = ["low", "medium", "high"];
@@ -37,31 +37,12 @@ export function chooseQuality(frameTimesMs: readonly number[], current: QualityL
   return current;
 }
 
-export interface PixelFit {
-  /** Rozmiar bufora wewnetrznego [px]. */
-  w: number;
-  h: number;
-  /** Ile pikseli ekranu (fizycznych) przypada na piksel bufora - zawsze calkowite. */
-  scale: number;
-  /** Rozmiar canvasa w px CSS: w*scale/dpr, wiec piksel bufora = rowna liczba pikseli ekranu. */
-  cssW: number;
-  cssH: number;
-}
-
 /**
- * Dobor bufora tak, by skalowanie bylo o CALKOWITA wielokrotnosc pikseli ekranu.
- * Dlaczego: przy ulamkowym skalowaniu (np. 1.7x) czesc pikseli jest szersza od reszty
- * i obraz "faluje" lub sie rozmywa. Bufor jest minimalnie wiekszy od okna
- * (ceil), a nadmiar obcina host (overflow hidden), wiec canvas zawsze pokrywa okno.
+ * Rozdzielczosc renderu = rozmiar okna x devicePixelRatio, ale z limitem na poziom jakosci.
+ * Dlaczego limit: telefony maja dpr 3, a 9 pikseli na piksel CSS zjada GPU bez widocznej
+ * roznicy w ostrosci; 1.5-2 wystarcza przy wygladzaniu krawedzi.
  */
-export function pixelFit(cssWidth: number, cssHeight: number, level: QualityLevel, dpr = 1): PixelFit {
-  const d = Math.max(0.5, dpr || 1);
-  const devW = Math.max(2, cssWidth * d);
-  const devH = Math.max(2, cssHeight * d);
-  const target = Math.min(QUALITY[level].height, devH);
-  const scale = Math.max(1, Math.round(devH / target));
-  const maxW = Math.ceil(devH / scale) * 3; // pas bezpieczenstwa dla ekstremalnych proporcji
-  const h = Math.max(2, Math.ceil(devH / scale));
-  const w = Math.max(2, Math.min(maxW, Math.ceil(devW / scale)));
-  return { w, h, scale, cssW: (w * scale) / d, cssH: (h * scale) / d };
+export function pixelRatioFor(level: QualityLevel, dpr = 1): number {
+  const d = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  return Math.min(d, QUALITY[level].maxDpr);
 }
