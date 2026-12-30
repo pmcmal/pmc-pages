@@ -151,6 +151,6 @@ Odblokowania poziomów (`economy.TIER_UNLOCKS`): sklep → 1, miasteczko → 2, 
 ## Garaz (UI)
 - Garaz i ekran wyniku to pelnoekranowa "aplikacja mobilna" (`ERower.tsx`: `fixed inset-0`, 100dvh, bez naglowka strony i stopki, sr-only `h1`). Kolumna max 480 px w pionie, w poziomie dwa panele (scena 3D po lewej, zakladki po prawej, max 1100 px). Safe-area przez `env(safe-area-inset-*)`.
 - `Garage.tsx`: gorny pasek (dom, kasa, zasieg, jezyk), `BikePreview` (lazy, three.js, ~30 fps, pauza gdy karta ukryta, obrot przeciaganiem), przycisk JEDZ i dolne zakladki Rower / Targ / Magazyn / Wyzwania. Opisy czesci i akcje (zdejmij / montuj / sprzedaj / kup) w bottom sheet (`Sheet`). Plakietka "+X km" przy ofertach i magazynie to `previewMount`.
-- `BikePreview.tsx` wola `createBikeModel(build, createPs1Uniforms())` z gesta siatka `uGrid` (8192), zeby przyciaganie PS1 bylo niewidoczne. Gdy 2. argument stanie sie opcjonalny, usunac te linie. Jezdziec i twardy cien modelu sa ukryte (po nazwach wezlow), cien robi miekki gradient.
+- `BikePreview.tsx` wola `createBikeModel(build)`; jezdziec i twardy cien modelu sa ukryte (po nazwach wezlow), cien robi miekki gradient.
 - `app-kit.tsx`: paleta (zielen dzialki + bursztyn zachodu), przyciski "chunky", `ConditionBar`, `Chip`. Brak WebGL = statyczna ikona roweru.
 - e2e: canvas jazdy lokalizujemy po `canvas[aria-label]` (podglad w garazu ma `aria-hidden`).

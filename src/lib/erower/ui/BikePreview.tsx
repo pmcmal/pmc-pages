@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { Bike } from "lucide-react";
 import * as THREE from "three";
 import { createBikeModel, type BikeModel } from "../render/rider";
-import { createPs1Uniforms } from "../render/ps1";
 import type { BikeBuild } from "../types";
 
 export interface BikePreviewProps {
@@ -224,12 +223,7 @@ const BikePreview = ({ build, className }: BikePreviewProps) => {
     if (!ctx) return;
     let model: BikeModel | null = null;
     try {
-      // createBikeModel wymaga dzis uniformow PS1 (przyciaganie wierzcholkow). Siatke ustawiamy
-      // na bardzo gesta, wiec przyciaganie jest niewidoczne i podglad jest gladki. Gdy
-      // drugi argument stanie sie opcjonalny (styl low-poly), wystarczy usunac te dwie linie.
-      const ps1 = createPs1Uniforms();
-      ps1.uGrid.value.set(8192, 8192);
-      model = createBikeModel(build, ps1);
+      model = createBikeModel(build);
       // postac jezdzca ukrywamy: w garazu liczy sie rower (nazwy wezlow z rider.ts).
       // Twardy cien z modelu (MeshBasic) tez znika: mamy wlasny, miekki.
       model.group.traverse((o) => {
