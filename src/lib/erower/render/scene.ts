@@ -9,6 +9,7 @@ import { groundHeight, worldPos } from "./placement";
 import { createSky, type Sky } from "./sky";
 import { AUTO_WINDOW, QUALITY, chooseQuality, pixelRatioFor, type QualityLevel } from "./quality";
 import { createBikeModel, type BikeModel } from "./rider";
+import { SUN_DIR } from "./sun";
 import { World } from "./world";
 
 /**
@@ -33,7 +34,6 @@ const smoothstep = (a: number, b: number, x: number) => {
 
 // Cieple, jasne popoludnie: mgla ma barwe horyzontu nieba (sky.ts), wiec dal wtapia sie w niebo.
 const FOG_COLOR = 0xf6dcb8;
-const SUN_DIR = new THREE.Vector3(-0.5, 0.5, 0.7).normalize();
 // Cienie slonca: ortograficzny frustum ~ +-SHADOW_HALF m wokol punktu tuz przed rowerem.
 // Wezszy = ostrzejsze cienie przy tej samej mapie; 34 m obejmuje rower, drzewa i domy przy drodze.
 const SHADOW_HALF = 34;

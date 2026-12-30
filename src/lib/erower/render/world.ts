@@ -14,6 +14,7 @@ import { CHUNK, fieldTile, planChunk } from "./layout";
 import { QUALITY, type QualityLevel } from "./quality";
 import { PLOTS_END, PLOTS_GATE_S, WATER_BODIES, groundHeight, rightVector, urbanWeight, waterLevel, worldPos, type WaterBody } from "./placement";
 import { buildTufts } from "./vegetation";
+import { buildWaterGeometry, createWaterMaterial } from "./water";
 import { buildCarGeometry, emitItem, type EmitCtx, type SignReq } from "./props";
 import { TILE, atlasTexture, signTexture, tileRect, type SignStyle } from "./textures";
 
@@ -76,6 +77,7 @@ export class World {
   /** Material cieni: te same kafelki/alfa i kolysanie co atlas, inaczej cien trawy bylby pelnym kwadratem. */
   private readonly depthMat: THREE.MeshDepthMaterial;
   private shadows = false;
+  private readonly waterMat: THREE.ShaderMaterial;
   private readonly wireMat = new THREE.LineBasicMaterial({ color: 0x20232a });
 
   // ruch: ptaki, dym z kominow, samochody z naprzeciwka
@@ -95,6 +97,7 @@ export class World {
     this.names = opts.placeNames;
     this.quality = opts.quality;
     this.atlasMat = this.makeAtlasMaterial();
+    this.waterMat = createWaterMaterial(this.time);
     this.depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: this.atlas, alphaTest: 0.5 });
     this.depthMat.onBeforeCompile = (shader, renderer) => this.atlasMat.onBeforeCompile(shader, renderer);
     this.depthMat.customProgramCacheKey = () => "smooth-atlas-depth";
@@ -316,7 +319,7 @@ export class World {
     this.atlas.dispose();
     for (const t of this.signTextures.values()) t.dispose();
     for (const m of this.signMaterials.values()) m.dispose();
-    for (const m of [this.atlasMat, this.depthMat, this.smokeMat, this.wireMat]) m.dispose();
+    for (const m of [this.atlasMat, this.depthMat, this.waterMat, this.smokeMat, this.wireMat]) m.dispose();
     for (const g of [this.birdGeo, this.smokeGeo, ...this.carGeos]) g.dispose();
     this.birds.dispose();
     this.smoke.dispose();
@@ -550,47 +553,9 @@ export class World {
 
   private buildWater(chunk: Chunk, s0: number, s1: number) {
     for (const w of WATER_BODIES) {
-      const a = Math.max(s0, w.s - w.halfLength);
-      const b = Math.min(s1, w.s + w.halfLength);
-      if (b <= a) continue;
-      const y = waterLevel(this.track, w);
-      const n = Math.max(1, Math.ceil((b - a) / 25));
-      const color = new THREE.Color(w.color);
-      const r = tileRect(TILE.WATER);
-      const pos: number[] = [];
-      const colr: number[] = [];
-      const uvs: number[] = [];
-      const til: number[] = [];
-      const swy: number[] = [];
-      const vert = (s: number, l: number) => {
-        const p = worldPos(this.track, s, l);
-        pos.push(p.x, y, p.z);
-        colr.push(color.r, color.g, color.b);
-        uvs.push(l / 8, s / 8);
-        til.push(r.col, r.row, r.w, r.h);
-        swy.push(WATER_FLAG);
-      };
-      const l0 = w.nearLateral - 6;
-      const l1 = w.farLateral;
-      for (let i = 0; i < n; i++) {
-        const sa = a + ((b - a) * i) / n;
-        const sb = a + ((b - a) * (i + 1)) / n;
-        // dwa trojkaty skierowane w gore (ta sama kolejnosc co w terenie: lateral rosnie w prawo)
-        vert(sa, l0);
-        vert(sa, l1);
-        vert(sb, l0);
-        vert(sa, l1);
-        vert(sb, l1);
-        vert(sb, l0);
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute("color", new THREE.Float32BufferAttribute(colr, 3));
-      g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-      g.setAttribute("aTile", new THREE.Float32BufferAttribute(til, 4));
-      g.setAttribute("aSway", new THREE.Float32BufferAttribute(swy, 1));
-      g.computeVertexNormals();
-      chunk.group.add(new THREE.Mesh(g, this.atlasMat));
+      const g = buildWaterGeometry(this.track, w, s0, s1);
+      if (!g) continue;
+      chunk.group.add(new THREE.Mesh(g, this.waterMat));
       chunk.disposables.push(g);
     }
   }
