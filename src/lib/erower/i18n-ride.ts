@@ -33,6 +33,7 @@ export const rideI18n = {
           wh: "Wh",
           watt: "W",
           pause: "Pauza",
+          timeScale: "Przyspieszenie jazdy: ×{{x}}",
         },
         msg: {
           pothole: "Dziura!",
@@ -52,9 +53,9 @@ export const rideI18n = {
           soundOn: "Dźwięk: włączony",
           soundOff: "Dźwięk: wyłączony",
           controlsTitle: "Sterowanie",
-          keys: "W lub strzałka w górę: pedałuj. A/D lub strzałki: skręt. S lub strzałka w dół: hamulec. Q/E lub 1-5: wspomaganie. Esc: pauza.",
+          keys: "W lub strzałka w górę: pedałuj. A/D lub strzałki: skręt. S lub strzałka w dół: hamulec. Q/E lub 1-5: wspomaganie. Esc: pauza. F: przyspieszenie ×1/×2/×10.",
           pad: "Pad: lewa gałka skręt, RT pedał, LT hamulec, LB/RB wspomaganie, Start pauza.",
-          touch: "Dotyk: lewy kciuk steruje skrętem, prawy trzyma Pedałuj. Hamulec i +/- obok.",
+          touch: "Dotyk: lewy kciuk steruje skrętem, prawy trzyma Pedałuj. Hamulec obok, wspomaganie -/+ nad nimi, przyspieszenie ×1/×2/×10 w rogu.",
         },
         touch: {
           steer: "Skręt",
@@ -107,6 +108,7 @@ export const rideI18n = {
           wh: "Wh",
           watt: "W",
           pause: "Pause",
+          timeScale: "Ride speed-up: ×{{x}}",
         },
         msg: {
           pothole: "Pothole!",
@@ -126,9 +128,9 @@ export const rideI18n = {
           soundOn: "Sound: on",
           soundOff: "Sound: off",
           controlsTitle: "Controls",
-          keys: "W or Up arrow: pedal. A/D or arrows: steer. S or Down arrow: brake. Q/E or 1-5: assist. Esc: pause.",
+          keys: "W or Up arrow: pedal. A/D or arrows: steer. S or Down arrow: brake. Q/E or 1-5: assist. Esc: pause. F: speed-up ×1/×2/×10.",
           pad: "Gamepad: left stick steers, RT pedals, LT brakes, LB/RB assist, Start pauses.",
-          touch: "Touch: left thumb steers, right thumb holds Pedal. Brake and +/- next to it.",
+          touch: "Touch: left thumb steers, right thumb holds Pedal. Brake next to it, assist -/+ above, speed-up ×1/×2/×10 in the corner.",
         },
         touch: {
           steer: "Steer",
