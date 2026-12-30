@@ -57,17 +57,18 @@ Ceny w zł, rynek wtórny. Poziomy (`tier`) odblokowują się wyzwaniami.
 
 | Gniazdo | Tier 0 (start) | Tier 1 | Tier 2 | Tier 3 |
 |---|---|---|---|---|
-| Rama | Wigry z piwnicy (16 kg, CdA 0.55, bateria ≤ 3 kg, 80 zł) | Góral z OLX (15 kg, 0.6, 5 kg, 250) | Trekking alu (13 kg, 0.5, 6 kg, 600) / Cargo (22 kg, 0.65, 12 kg, 1500) | Szosa karbon (8 kg, 0.4, 4 kg, 3500) |
+| Rama | Wigry z piwnicy (16 kg, CdA 0.55, bateria ≤ 4.5 kg, 80 zł) | Góral z OLX (15 kg, 0.6, 5 kg, 250) | Trekking alu (13 kg, 0.5, 6 kg, 600) / Cargo (22 kg, 0.65, 12 kg, 1500) | Szosa karbon (8 kg, 0.4, 4 kg, 3500) |
 | Silnik | Z wkrętarki (150 W, 18 V, sprawn. 0.55, 2 kg, 40) | Hub 250 W 36 V (0.78, 3.5 kg, 400) | Hub 500 W 48 V (0.8, 4.5 kg, 700) / Mid 350 W 36 V (0.85, 3.2 kg, 1400) | Mid 750 W 48 V (0.86, 4 kg, 2500) |
-| Bateria | Żelowe 2×12 V 3.5 Ah (ołów, 12S1P × 2 V, 4.4 kg, 120) | 18650 z laptopów 10S2P (2.0 Ah, 5 A/ogn., stan 0.7, 1.1 kg, 150) | 10S4P 36 V 10 Ah (2.5 Ah, 10 A, 2.6 kg, 650) / 13S4P 48 V 14 Ah (3.4 Ah, 10 A, 3.4 kg, 1300) | LiFePO4 16S1P 48 V 20 Ah (3.2 V, 40 A, 9 kg, 2200) |
+| Bateria | Żelowe 2×12 V 3.5 Ah (ołów, 12S1P × 2 V, 4.4 kg, 120) | 18650 z laptopów 10S2P (2.0 Ah, 5 A/ogn., stan 0.7, 1.1 kg, 150) | 10S3P 36 V 7 Ah (2.2 Ah, 10 A, 2 kg, 650) / 13S3P 48 V 8 Ah (2.6 Ah, 10 A, 2.6 kg, 1300) | 14S4P 52 V 12 Ah (3.0 Ah, 15 A, 3.8 kg, 1800) / LiFePO4 16S1P 48 V 20 Ah (3.2 V, 40 A, 9 kg, 2200) |
 | Sterownik | 15 A, 25 km/h (80) | 22 A, 25 km/h (200) | 30 A, 45 km/h „odblokowany” (450) | Sinus 40 A, 45 km/h (900) |
 | Opony | Łyse (opór 1.4, grip 0.3, 0 zł) | Trekking (1.0, 0.5, 120) | Terenowe (1.25, 1.0, 200) / Slick (0.75, 0.2, 250) | Uniwersalne pancerne (0.9, 0.6, 300) |
 
 - **Start**: 300 zł + rower z tieru 0 (kompletny, kiepski). Pierwsza jazda: ok. 4–7 km gry (ok. 1,5 min jazdy).
 - **Balans (test jednostkowy pilnuje)**:
   - najlepszy rower tieru 1: 15–30 km;
-  - tieru 2: 35–60 km;
+  - tieru 2: 25–50 km (hub 500 + pakiet 48 V), z pakietem 52 V z tieru 3: 60–110 km;
   - tieru 3: ≥ 120 km gry możliwe przy oszczędnej jeździe (asysta 2, pedałowanie).
+  - **Przejście gry** (`progression.test.ts`): zachłanny bot-gracz kupuje to, co najbardziej wydłuża szacowany zasięg. Musi dojechać nad morze w 8–25 jazd, po 1. jeździe kupić ulepszenie (2. jazda ≥ 2× dalej), bez przestojów dłuższych niż 5 jazd bez zakupu. Obecnie: 6 → 27 → 58 → 91 → 138 km, morze w 14. jeździe.
   - Liczyć symulacją na trasie z `createTrack(1990)` z prostym „botem” (pedal 1, assist 2, steer trzyma środek).
 - **Zużycie**: stan części spada z kilometrami (opony 0.4%/km, bateria 1% na jazdę, reszta 0.1%/km) i od dziur.
 - **Wartość części**: `basePrice · (0.3 + 0.6·condition)`.
@@ -75,22 +76,28 @@ Ceny w zł, rynek wtórny. Poziomy (`tier`) odblokowują się wyzwaniami.
   - pojedynczej części: 50% wartości;
   - całego roweru (wszystkie zamontowane części naraz): 70% wartości + **premia za zasięg** `25 zł · najlepszy dystans tym rowerem [km]`, ale nie więcej niż wartość części;
   - po sprzedaży gniazda są puste.
-- **Targ**: 6 ofert, losowane po każdej jeździe ze stanem 0.5–1.0 i ceną `basePrice · (0.35 + 0.55·condition)`, wagi poziomów według odblokowań. Zawsze jest przynajmniej jedna tania oferta w każdym gnieździe, w którym gracz ma pusto, żeby nie utknąć bez pieniędzy.
+- **Targ**: 10 ofert, losowane po każdej jeździe ze stanem 0.5–1.0 i ceną `basePrice · (0.35 + 0.55·condition)`. W każdym gnieździe jest oferta z dwóch najwyższych odblokowanych poziomów (zawsze jest czym ulepszać), reszta losowo z wagami. Zawsze jest też tania oferta w każdym gnieździe, w którym gracz ma pusto.
+- **Kursy**: każda jazda płaci `RIDE_PAY_PER_KM = 10 zł` za km gry („paczki dla sąsiadów”). Stały dochód: bez niego po zebraniu nagród nie było za co ulepszać.
+- **Podgląd w garażu**: przy ofertach i częściach z magazynu „Zasięg po montażu: X km (±Y)” plus nowe ostrzeżenia (`previewMount`).
+- **Szacowany zasięg** (`computeStats`): prędkość ustalona tam, gdzie nogi (50% mocy, zmęczenie) + silnik na asyście 2 = opory na średnim wzniesieniu 1%. Zgadza się z botem ±25% (test) i nie nagradza szybszego sterownika ani mocniejszego silnika, które na trasie skracają zasięg.
+- **Za wysokie napięcie**: pakiet > 1,5× napięcia silnika = sterownik odcina silnik (`motorOvervolt`, moc 0, jazda jak na samych nogach). Inaczej silnik z wkrętarki z pakietem 48 V był najoszczędniejszym rowerem w grze.
 - **Antyutknięcie**: jeśli rower jest niekompletny, a pieniędzy nie starcza na brakującą najtańszą część, gracz dostaje „fuchę u sąsiada” (+100 zł, przycisk w garażu, raz na stan).
 
 ## Wyzwania (sim/challenges.ts)
+Odblokowania poziomów (`economy.TIER_UNLOCKS`): sklep → 1, miasteczko → 2, powiat → 3. Każdy próg leży w zasięgu roweru z poprzedniego poziomu (dawniej tier 1 dawał wiatrak na 8 km, a start jeździ 4–7 km: zastój po 1. jeździe).
+
 | id | Warunek | Nagroda |
 |---|---|---|
-| sklep | dojedź do sklepu (3 km gry = 150 m) | 150 zł |
-| wiatrak | dojedź pod wiatrak (8 km) | 300 zł, **tier 1** |
-| bez-nog | do sklepu bez pedałowania ponad 20% energii z nóg | 400 zł |
-| miasteczko | dojedź do miasteczka (15 km) | 500 zł |
-| kurier | do miasteczka w < 40 min gry | 600 zł |
-| jezioro | nad jezioro (25 km) | 800 zł, **tier 2** |
+| sklep | dojedź do sklepu (3 km gry = 150 m) | 100 zł, **tier 1** |
+| wiatrak | dojedź pod wiatrak (8 km) | 200 zł |
+| bez-nog | do sklepu bez pedałowania ponad 20% energii z nóg | 200 zł |
+| miasteczko | dojedź do miasteczka (15 km) | 300 zł, **tier 2** |
+| kurier | do miasteczka w < 40 min gry | 300 zł |
+| jezioro | nad jezioro (25 km) | 400 zł |
 | handlarz | sprzedaj rower za ≥ 1500 zł | 300 zł |
-| lekkoduch | rower < 22 kg i dystans > 20 km | 700 zł |
-| powiat | do miasta powiatowego (40 km) | 1500 zł, **tier 3** |
-| miasto | do miasta (70 km) | 2500 zł |
+| lekkoduch | rower < 22 kg i dystans > 20 km | 300 zł |
+| powiat | do miasta powiatowego (40 km) | 600 zł, **tier 3** |
+| miasto | do miasta (70 km) | 800 zł |
 | morze | nad morze (120 km) | koniec gry: napisy końcowe, zostaje tryb swobodny |
 
 ## Jazda 3D (render/)

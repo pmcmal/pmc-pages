@@ -6,10 +6,15 @@ import type { BikeBuild, Part, PartSlot, RideSummary, SaveState } from "../types
 import { CATALOG, entriesFor, makePart, type Tier } from "./catalog";
 
 export const SLOTS: PartSlot[] = ["frame", "motor", "battery", "controller", "tires"];
-export const MARKET_SIZE = 6;
+export const MARKET_SIZE = 10;
 export const SIDE_GIG_PAY = 100;
 /** Zl premii za kazdy km najlepszego zasiegu roweru. */
 export const RANGE_BONUS_PER_KM = 25;
+/**
+ * Zl za kazdy przejechany km gry ("kursy z paczkami dla sasiadow"). Staly dochod z kazdej
+ * jazdy: bez niego po zebraniu nagrod gracz nie mial za co ulepszac roweru.
+ */
+export const RIDE_PAY_PER_KM = 10;
 
 export const partValue = (p: Part) => Math.round(p.basePrice * (0.3 + 0.6 * p.condition));
 export const partSellPrice = (p: Part) => Math.round(partValue(p) * 0.5);
@@ -19,12 +24,16 @@ export const mountedParts = (build: BikeBuild): Part[] => SLOTS.flatMap((s) => (
 export const buildValue = (build: BikeBuild) => mountedParts(build).reduce((a, p) => a + partValue(p), 0);
 export const emptyBuild = (): BikeBuild => ({ frame: null, motor: null, battery: null, controller: null, tires: null });
 
-/** Najwyzszy odblokowany poziom towaru (wyzwania wiatrak/jezioro/powiat). */
+/**
+ * Ktore wyzwanie odblokowuje ktory poziom towaru. Pierwszy prog (sklep, 3 km) startowy rower
+ * zawsze osiaga; kolejne leza w zasiegu roweru z poprzedniego poziomu (tier 1: 15-30 km,
+ * tier 2: 35-60 km). Wczesniej tier 1 dawal wiatrak (8 km), a start jezdzi 4-7 km: zastoj.
+ */
+export const TIER_UNLOCKS: Record<string, Tier> = { sklep: 1, miasteczko: 2, powiat: 3 };
+
+/** Najwyzszy odblokowany poziom towaru. */
 export function unlockedTier(completed: readonly string[]): Tier {
-  if (completed.includes("powiat")) return 3;
-  if (completed.includes("jezioro")) return 2;
-  if (completed.includes("wiatrak")) return 1;
-  return 0;
+  return completed.reduce<Tier>((a, id) => Math.max(a, TIER_UNLOCKS[id] ?? 0) as Tier, 0);
 }
 
 /** Cena roweru = 70% wartosci czesci + premia za zasieg (nie wiecej niz wartosc czesci). */
@@ -100,19 +109,33 @@ export function unmountPart(save: SaveState, slot: PartSlot): SaveState {
   return { ...save, build: { ...save.build, [slot]: null }, inventory: [...save.inventory, old], bikeBestDistance: 0 };
 }
 
-/** Odswieza targ: 6 ofert, stan 0.5-1.0; zawsze tania oferta w kazdym gniezdzie, w ktorym gracz nic nie ma. */
+/**
+ * Odswieza targ (MARKET_SIZE ofert, stan 0.5-1.0):
+ * - tania oferta w kazdym gniezdzie, w ktorym gracz nic nie ma (zeby nie utknac),
+ * - w kazdym gniezdzie oferta z dwoch najwyzszych odblokowanych poziomow,
+ *   zeby po kazdej jezdzie bylo czym realnie ulepszyc rower,
+ * - reszta losowo, z wagami na korzysc wyzszych poziomow.
+ */
 export function refreshMarket(save: SaveState): SaveState {
   const maxTier = unlockedTier(save.completedChallenges);
   const rand = rng((save.nextId * 7919 + save.ridesCount * 104729 + save.bikesSold * 31) >>> 0);
   let nextId = save.nextId;
   const offers: Part[] = [];
   const cond = () => 0.5 + rand() * 0.5;
+  const pick = <T,>(arr: T[]) => arr[Math.floor(rand() * arr.length) % arr.length];
 
   for (const slot of SLOTS) {
     const have = save.build[slot] || save.inventory.some((p) => p.slot === slot);
     if (have) continue;
     const cheapest = entriesFor(slot, maxTier).reduce((a, b) => (b.part.basePrice < a.part.basePrice ? b : a));
     offers.push(makePart(cheapest.part.catalogId, nextId++, cond()));
+  }
+  if (maxTier > 0) {
+    for (const slot of SLOTS) {
+      // dwa najwyzsze poziomy: np. bateria z tieru 3 pasuje tylko do ramy cargo z tieru 2
+      const choices = entriesFor(slot, maxTier).filter((e) => e.tier >= Math.max(1, maxTier - 1));
+      if (choices.length) offers.push(makePart(pick(choices).part.catalogId, nextId++, cond()));
+    }
   }
   const pool = CATALOG.filter((e) => e.tier <= maxTier);
   // Wagi: im wyzszy odblokowany poziom, tym chetniej pojawia sie w ofercie.

@@ -23,16 +23,16 @@ const reached = (f: RideFacts, id: string) => f.summary.checkpoints.some((c) => 
 const checkpointTime = (f: RideFacts, id: string) => f.summary.checkpoints.find((c) => c.id === id)?.time;
 
 export const CHALLENGES: Challenge[] = [
-  { id: "sklep", reward: 150, unlocksTier: 0 },
-  { id: "wiatrak", reward: 300, unlocksTier: 1 },
-  { id: "bez-nog", reward: 400, unlocksTier: 0 },
-  { id: "miasteczko", reward: 500, unlocksTier: 0 },
-  { id: "kurier", reward: 600, unlocksTier: 0 },
-  { id: "jezioro", reward: 800, unlocksTier: 2 },
+  { id: "sklep", reward: 100, unlocksTier: 1 },
+  { id: "wiatrak", reward: 200, unlocksTier: 0 },
+  { id: "bez-nog", reward: 200, unlocksTier: 0 },
+  { id: "miasteczko", reward: 300, unlocksTier: 2 },
+  { id: "kurier", reward: 300, unlocksTier: 0 },
+  { id: "jezioro", reward: 400, unlocksTier: 0 },
   { id: "handlarz", reward: 300, unlocksTier: 0 },
-  { id: "lekkoduch", reward: 700, unlocksTier: 0 },
-  { id: "powiat", reward: 1500, unlocksTier: 3 },
-  { id: "miasto", reward: 2500, unlocksTier: 0 },
+  { id: "lekkoduch", reward: 300, unlocksTier: 0 },
+  { id: "powiat", reward: 600, unlocksTier: 3 },
+  { id: "miasto", reward: 800, unlocksTier: 0 },
   { id: "morze", reward: 0, unlocksTier: 0, ending: true },
 ];
 

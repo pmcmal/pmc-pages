@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RideSummary } from "../types";
 import { award, checkRide, CHALLENGES, sellBikeAndCheck } from "./challenges";
-import { buildValue } from "./economy";
+import { buildValue, MARKET_SIZE, RIDE_PAY_PER_KM } from "./economy";
 import { processRide } from "./progress";
 import { newGame } from "./save";
 
@@ -45,7 +45,7 @@ describe("nagrody", () => {
     const g = newGame();
     const done = CHALLENGES.filter((c) => c.id === "wiatrak");
     const a = award(g, done);
-    expect(a.money).toBe(g.money + 300);
+    expect(a.money).toBe(g.money + 200);
     expect(a.completedChallenges).toContain("wiatrak");
     expect(award(a, done)).toBe(a);
   });
@@ -53,12 +53,15 @@ describe("nagrody", () => {
     const g = newGame();
     const out = processRide(g, sum({ distance: 8200, checkpoints: [cp("sklep"), cp("wiatrak")] }));
     expect(out.completed.map((c) => c.id)).toEqual(expect.arrayContaining(["sklep", "wiatrak"]));
-    expect(out.reward).toBe(450);
+    expect(out.reward).toBe(300);
+    // kursy: 8.2 km * RIDE_PAY_PER_KM, doliczone do pieniedzy obok nagrod
+    expect(out.pay).toBe(Math.round(8.2 * RIDE_PAY_PER_KM));
+    expect(out.save.money).toBe(g.money + out.reward + out.pay);
     expect(out.record).toBe(true);
     expect(out.save.ridesCount).toBe(1);
     expect(out.save.bestDistance).toBe(8200);
     expect(out.save.build.tires!.condition).toBeLessThan(g.build.tires!.condition);
-    expect(out.save.market).toHaveLength(6);
+    expect(out.save.market).toHaveLength(MARKET_SIZE);
     expect(buildValue(out.save.build)).toBeLessThan(buildValue(g.build));
   });
   it("handlarz po sprzedazy roweru za >= 1500 zl", () => {

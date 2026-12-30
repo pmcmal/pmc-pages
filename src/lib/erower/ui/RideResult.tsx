@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { placeKeyOf, sellBikeAndCheck } from "../sim/challenges";
-import { bikeSellPrice } from "../sim/economy";
+import { bikeSellPrice, RIDE_PAY_PER_KM } from "../sim/economy";
 import { processRide } from "../sim/progress";
 import type { RideSummary, SaveState } from "../types";
 
@@ -125,6 +125,9 @@ export const RideResult = ({ save, summary, onChange, onContinue }: RideResultPr
         </CardContent>
       </Card>
 
+      {outcome.pay > 0 && (
+        <p className="text-sm font-semibold">{t("erower.result.pay", { amount: outcome.pay, rate: RIDE_PAY_PER_KM })}</p>
+      )}
       <p className="text-xs text-muted-foreground">{t("erower.result.wear")}</p>
       {soldFor !== null && <p role="status" className="text-sm font-medium text-primary">{t("erower.result.sold", { price: soldFor })}</p>}
 

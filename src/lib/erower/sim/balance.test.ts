@@ -33,13 +33,15 @@ export const botDistanceKm = (build: BikeBuild, assist = 2, dt = 0.25): number =
 const START = ["wigry", "wkretarka", "zelowe", "ster15", "lyse"] as const;
 const TIER1 = ["goral", "hub250", "laptopowe", "ster22", "trekkingowe"] as const;
 const TIER2 = ["trekking", "hub500", "pack48", "ster30", "terenowe"] as const;
+const TIER2_52 = ["trekking", "mid350", "pack52", "ster22", "pancerne"] as const;
 const TIER3 = ["cargo", "mid750", "lifepo48", "ster22", "pancerne"] as const;
 
 describe("balans (bot)", () => {
   it.each([
     ["start", START, 4, 7],
     ["tier 1", TIER1, 15, 30],
-    ["tier 2", TIER2, 35, 60],
+    ["tier 2", TIER2, 25, 50],
+    ["tier 2+ (pakiet 52 V)", TIER2_52, 60, 110],
     ["tier 3", TIER3, 120, Infinity],
   ])("%s", (_n, ids, lo, hi) => {
     const km = botDistanceKm(buildFrom([...ids] as [string, string, string, string, string]));

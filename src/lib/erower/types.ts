@@ -94,7 +94,7 @@ export interface BikeStats {
   rollingFactor: number;
   offroadGrip: number;
   speedLimitKmh: number;
-  /** Szacowany zasieg na plaskim przy 20 km/h i wspomaganiu 3 [km GRY]. */
+  /** Szacowany zasieg na plaskim przy pelnym pedalowaniu i wspomaganiu 2 [km GRY]. */
   estimatedRangeKm: number;
   /** Ostrzezenia do pokazania w garazu: klucze i18n, np. "erower.warn.voltageMismatch". */
   warnings: string[];

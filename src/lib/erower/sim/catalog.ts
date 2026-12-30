@@ -59,7 +59,7 @@ const tires = (
 // Masa opon/sterownika to male liczby doliczane do masy roweru (docs ich nie podaja).
 export const CATALOG: CatalogEntry[] = [
   // Ramy
-  frame("wigry", 0, 16, 0.55, 3, 80),
+  frame("wigry", 0, 16, 0.55, 4.5, 80),
   frame("goral", 1, 15, 0.6, 5, 250),
   frame("trekking", 2, 13, 0.5, 6, 600),
   frame("cargo", 2, 22, 0.65, 12, 1500),
@@ -73,8 +73,9 @@ export const CATALOG: CatalogEntry[] = [
   // Baterie: lead 12 ogniw po 2 V = 24 V (dwa akumulatory 12 V w szereg)
   battery("zelowe", 0, "lead", 12, 1, 3.5, 2, 15, 4.4, 120, 0.6),
   battery("laptopowe", 1, "li-ion", 10, 2, 2.0, 3.6, 5, 1.1, 150, 0.7),
-  battery("pack36", 2, "li-ion", 10, 4, 2.5, 3.6, 10, 2.6, 650),
-  battery("pack48", 2, "li-ion", 13, 4, 3.4, 3.6, 10, 3.4, 1300),
+  battery("pack36", 2, "li-ion", 10, 3, 2.2, 3.6, 10, 2.0, 650),
+  battery("pack48", 2, "li-ion", 13, 3, 2.6, 3.6, 10, 2.6, 1300),
+  battery("pack52", 3, "li-ion", 14, 4, 3.0, 3.6, 15, 3.8, 1800),
   battery("lifepo48", 3, "lifepo4", 16, 1, 20, 3.2, 40, 9, 2200, 1),
   // Sterowniki
   controller("ster15", 0, 15, 25, 80),

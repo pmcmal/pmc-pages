@@ -3,7 +3,7 @@
 import type { RideSummary, SaveState } from "../types";
 import { computeStats } from "./bike";
 import { award, checkRide, type Challenge } from "./challenges";
-import { applyWear, refreshMarket } from "./economy";
+import { applyWear, refreshMarket, RIDE_PAY_PER_KM } from "./economy";
 
 export interface RideOutcome {
   save: SaveState;
@@ -12,6 +12,8 @@ export interface RideOutcome {
   record: boolean;
   /** Zarobek z nagrod za wyzwania [zl]. */
   reward: number;
+  /** Zaplata za kursy (km jazdy) [zl]. */
+  pay: number;
 }
 
 export function processRide(save: SaveState, summary: RideSummary): RideOutcome {
@@ -28,6 +30,7 @@ export function processRide(save: SaveState, summary: RideSummary): RideOutcome 
   const before = next.money;
   next = award(next, completed);
   const reward = next.money - before;
-  next = refreshMarket(next);
-  return { save: next, completed, record, reward };
+  const pay = Math.round((summary.distance / 1000) * RIDE_PAY_PER_KM);
+  next = refreshMarket({ ...next, money: next.money + pay });
+  return { save: next, completed, record, reward, pay };
 }

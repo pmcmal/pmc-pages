@@ -2,8 +2,8 @@
 // a wczytane dane przechodza walidacje: czesci odtwarzamy z katalogu, wiec zepsuty
 // albo reczne edytowany zapis nie wprowadzi do gry nieistniejacych czesci.
 import type { BikeBuild, Part, PartSlot, SaveState } from "../types";
-import { getEntry, startingParts } from "./catalog";
-import { emptyBuild, ensureMarketCoverage, refreshMarket, SLOTS } from "./economy";
+import { getEntry, startingParts, tierOf } from "./catalog";
+import { emptyBuild, ensureMarketCoverage, refreshMarket, SLOTS, unlockedTier } from "./economy";
 
 export const SAVE_KEY = "pmc-erower-save";
 export const SAVE_VERSION = 1;
@@ -54,7 +54,7 @@ export function validateSave(raw: unknown): SaveState | null {
   const all = [...Object.values(build).filter((p): p is Part => !!p), ...inventory, ...market];
   const maxUsed = all.reduce((a, p) => Math.max(a, Number(p.id.replace(/\D/g, "")) || 0), 0);
   // ensureMarketCoverage naprawia tez zapisy, ktore utknely przed poprawka (brak opon na targu).
-  return ensureMarketCoverage({
+  const save = ensureMarketCoverage({
     version: 1,
     money: num(raw.money, 0),
     build: build as BikeBuild,
@@ -67,6 +67,10 @@ export function validateSave(raw: unknown): SaveState | null {
     nextId: Math.max(Math.floor(num(raw.nextId, 1, 1)), maxUsed + 1),
     bikeBestDistance: num(raw.bikeBestDistance, 0),
   });
+  // Zapis sprzed zmiany odblokowan (tier 1 za sklep, nie za wiatrak): poziom jest juz odblokowany,
+  // a na targu same graty z poziomu 0. Odswiezamy targ od razu, zeby gracz mial co kupic.
+  const stale = unlockedTier(save.completedChallenges) > 0 && !save.market.some((p) => tierOf(p) > 0);
+  return stale ? refreshMarket(save) : save;
 }
 
 export function loadSave(): SaveState {

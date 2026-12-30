@@ -259,10 +259,11 @@ export function buildBikeParts(build: BikeBuild): BikeParts {
         break;
       }
       case "pack36":
-      case "pack48": {
-        const big = bat.catalogId === "pack48";
+      case "pack48":
+      case "pack52": {
+        const big = bat.catalogId !== "pack36";
         const r = onDownTube(0.5, big ? 0.4 : 0.3, big ? 0.09 : 0.08, big ? 0.085 : 0.07, 0x1d2027);
-        const stripe = big ? 0xf2862a : 0x2f9fe0;
+        const stripe = bat.catalogId === "pack52" ? 0xd8342a : big ? 0xf2862a : 0x2f9fe0;
         const top = upv.clone().multiplyScalar(big ? 0.045 : 0.037);
         body.seg(r.a.clone().add(top), r.b.clone().add(top), 0.04, 0.008, stripe);
         body.seg(r.b.clone().add(dtDir.clone().multiplyScalar(-0.005)), r.b.clone().add(dtDir.clone().multiplyScalar(0.012)), 0.095, big ? 0.09 : 0.075, 0x7d828a);

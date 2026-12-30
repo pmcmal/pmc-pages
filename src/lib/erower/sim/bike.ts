@@ -1,11 +1,16 @@
 // Parametry roweru liczone z zamontowanych czesci.
-import type { BikeBuild, BikeStats } from "../types";
-import { AIR_DENSITY, assistFraction, CRR, G, RIDER_MASS } from "./physics";
+import type { BikeBuild, BikeStats, Part } from "../types";
+import { AIR_DENSITY, assistFraction, CRR, G, LEG_POWER, RIDER_MASS } from "./physics";
 
 /** Czesc pojemnosci uzyteczna wg chemii (glebokie rozladowanie olowiu niszczy zel). */
 const USABLE: Record<string, number> = { "li-ion": 0.9, lifepo4: 0.95, lead: 0.5 };
 
 /** Zuzyte ogniwa trzymaja mniej: 0.6 przy stanie 0, 1.0 przy stanie 1. */
+/** Powyzej tylu razy napiecia znamionowego silnika sterownik odcina naped. */
+export const OVERVOLT_RATIO = 1.5;
+/** Srednie wzniesienie trasy w szacunku zasiegu (dobrane tak, by garaz zgadzal sie z botem). */
+const EST_GRADE = 0.01;
+
 export const capacityFactor = (condition: number) => 0.6 + 0.4 * condition;
 
 export function computeStats(build: BikeBuild): BikeStats {
@@ -28,13 +33,17 @@ export function computeStats(build: BikeBuild): BikeStats {
     efficiency *= 0.85;
     warnings.push("erower.warn.voltageMismatch");
   }
+  // Pakiet o ponad polowe mocniejszy niz napiecie silnika: sterownik odcina silnik (inaczej
+  // by sie spalil). Bez tego silnik od wkretarki z bateria 48 V dawal najdluzszy zasieg w grze.
+  const overVolt = !!(motor && battery && packVoltage > OVERVOLT_RATIO * motor.nominalVoltage);
+  if (overVolt) warnings.push("erower.warn.motorOvervolt");
   if (frame && battery && battery.mass > frame.maxBatteryMass) warnings.push("erower.warn.batteryTooHeavy");
   if (controller && battery && packMaxA < controller.maxCurrent) warnings.push("erower.warn.batteryCurrent");
   if (battery && battery.condition < 0.3) warnings.push("erower.warn.batteryWorn");
   if (tires && tires.condition < 0.25) warnings.push("erower.warn.tiresWorn");
 
   const maxWheelPower =
-    motor && controller && battery
+    motor && controller && battery && !overVolt
       ? Math.min(motor.ratedPower * 1.3, packVoltage * Math.min(controller.maxCurrent, packMaxA)) * efficiency
       : 0;
 
@@ -43,16 +52,32 @@ export function computeStats(build: BikeBuild): BikeStats {
   const offroadGrip = tires?.offroadGrip ?? 0.3;
   const speedLimitKmh = controller?.speedLimitKmh ?? 25;
 
-  // Szybkie oszacowanie (w km GRY, czyli tak jak licznik): zuzycie bateria jest
-  // przeliczone na skale mapy w ride.ts, wiec zasieg w km gry = zasieg realny. 20 km/h po plaskim asfalcie, wspomaganie 3. Silnik daje
-  // tyle, ile trzeba (ale nie wiecej niz 55% mocy maks.), reszte dokladaja nogi.
+  // Oszacowanie zasiegu (km GRY = km realne, bo bateria w ride.ts jest przeliczona na skale mapy).
+  // Jedzie jak gracz/bot: pelne pedalowanie, wspomaganie 2, plaski asfalt. Predkosc ustala sie tam,
+  // gdzie nogi + silnik = opory; dawniej liczylismy przy stalych 20 km/h, wiec szybszy sterownik
+  // albo mocniejszy silnik "wydluzaly" zasieg w garazu, a na trasie go skracaly.
   let estimatedRangeKm = 0;
-  if (complete && efficiency > 0 && energyWh > 0) {
-    const v = 20 / 3.6;
-    const need = (CRR.asphalt * rollingFactor * (RIDER_MASS + mass) * G + 0.5 * AIR_DENSITY * cda * v * v) * v;
-    const motorWheel = Math.min(assistFraction(3) * maxWheelPower, need);
-    const electric = motorWheel / efficiency;
-    estimatedRangeKm = electric > 0 ? Math.min(300, energyWh / (electric / 20)) : 300;
+  if (complete && efficiency > 0 && energyWh > 0 && maxWheelPower > 0) {
+    const legs = LEG_POWER * 0.5; // na dluzszej trasie jezdziec jest zmeczony (ride.ts: 50% mocy nog)
+    const fA = assistFraction(2);
+    const motorAt = (v: number) => {
+      const over = v * 3.6 - speedLimitKmh;
+      return fA * maxWheelPower * (over <= 0 ? 1 : Math.max(0, 1 - over / 2));
+    };
+    // EST_GRADE: srednie wzniesienie trasy; bez niego mocne silniki wypadaly w garazu za dobrze
+    // (pod gorke ciagna pelna moca, a z gorki nie odzyskuja energii).
+    const resist = (v: number) =>
+      ((CRR.asphalt * rollingFactor + EST_GRADE) * (RIDER_MASS + mass) * G + 0.5 * AIR_DENSITY * cda * v * v) * v;
+    let lo = 0.5;
+    let hi = 25;
+    for (let i = 0; i < 40; i++) {
+      const v = (lo + hi) / 2;
+      if (legs + motorAt(v) > resist(v)) lo = v; else hi = v;
+    }
+    const electric = motorAt(lo) / efficiency;
+    // W / (km/h) = Wh na km
+    const whPerKm = electric / (lo * 3.6);
+    estimatedRangeKm = whPerKm > 0 ? Math.min(300, energyWh / whPerKm) : 0;
   }
 
   return {
@@ -60,6 +85,21 @@ export function computeStats(build: BikeBuild): BikeStats {
     speedLimitKmh, estimatedRangeKm, warnings,
     // pole dodatkowe (opcjonalne w typie): ride.ts potrzebuje chemii i limitu pradu
     ...extra(build, packMaxA, packVoltage),
+  };
+}
+
+/**
+ * Podglad: jak zmieni sie rower po zamontowaniu czesci (garaz pokazuje to przy ofertach
+ * i w magazynie, zeby bylo widac, co realnie wydluza zasieg). null = rower dalej niekompletny.
+ */
+export function previewMount(build: BikeBuild, part: Part): { rangeKm: number; delta: number; warnings: string[] } | null {
+  const after = computeStats({ ...build, [part.slot]: part } as BikeBuild);
+  if (!after.complete) return null;
+  const before = computeStats(build);
+  return {
+    rangeKm: after.estimatedRangeKm,
+    delta: after.estimatedRangeKm - (before.complete ? before.estimatedRangeKm : 0),
+    warnings: after.warnings.filter((w) => !before.warnings.includes(w)),
   };
 }
 

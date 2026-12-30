@@ -32,7 +32,7 @@ describe("i18n garazu", () => {
     for (const cp of createTrack(1990).checkpoints) expect(pl).toContain(cp.nameKey);
   });
   it("ostrzezenia ze sim maja tlumaczenie", () => {
-    for (const k of ["incomplete", "voltageMismatch", "batteryTooHeavy", "batteryCurrent", "batteryWorn", "tiresWorn"]) {
+    for (const k of ["incomplete", "voltageMismatch", "batteryTooHeavy", "batteryCurrent", "batteryWorn", "tiresWorn", "motorOvervolt"]) {
       expect(pl).toContain(`erower.warn.${k}`);
     }
   });

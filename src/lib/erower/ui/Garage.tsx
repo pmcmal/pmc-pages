@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { computeStats } from "../sim/bike";
+import { computeStats, previewMount } from "../sim/bike";
 import { tierOf } from "../sim/catalog";
 import { CHALLENGES, isGameWon, sellBikeAndCheck } from "../sim/challenges";
 import {
@@ -41,7 +41,26 @@ function specLine(p: Part, t: TFn): string {
   }
 }
 
-function PartCard({ part, t, children, showTier = true }: { part: Part; t: TFn; children: React.ReactNode; showTier?: boolean }) {
+/** Linijka "zasieg po montazu" przy ofercie lub czesci z magazynu. */
+function RangePreview({ save, part, t }: { save: SaveState; part: Part; t: TFn }) {
+  const pv = previewMount(save.build, part);
+  if (!pv) return null;
+  const d = Math.round(pv.delta * 10) / 10;
+  const tone = d > 0.05 ? "text-emerald-600 dark:text-emerald-400" : d < -0.05 ? "text-destructive" : "text-muted-foreground";
+  return (
+    <p className="text-xs">
+      {t("erower.garage.rangeAfter", { km: pv.rangeKm.toFixed(1) })}{" "}
+      <span className={`font-semibold tabular-nums ${tone}`}>({d > 0 ? "+" : ""}{d.toFixed(1)} km)</span>
+      {pv.warnings.map((w) => (
+        <span key={w} className="mt-0.5 flex items-start gap-1 text-amber-600 dark:text-amber-400">
+          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />{t(w)}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function PartCard({ part, t, children, showTier = true, extra }: { part: Part; t: TFn; children: React.ReactNode; showTier?: boolean; extra?: React.ReactNode }) {
   const pct = Math.round(part.condition * 100);
   return (
     <li className="flex flex-col gap-2 rounded-lg border bg-card p-3 text-card-foreground">
@@ -59,6 +78,7 @@ function PartCard({ part, t, children, showTier = true }: { part: Part; t: TFn; 
         />
         <span className="text-xs tabular-nums text-muted-foreground">{t("erower.garage.condition", { pct })}</span>
       </div>
+      {extra}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">{children}</div>
     </li>
   );
@@ -258,7 +278,7 @@ export const Garage = ({ save, onChange, onStartRide }: GarageProps) => {
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2">
                 {save.inventory.map((p) => (
-                  <PartCard key={p.id} part={p} t={tt}>
+                  <PartCard key={p.id} part={p} t={tt} extra={<RangePreview save={save} part={p} t={tt} />}>
                     <Button size="sm" aria-label={`${t("erower.garage.mount")}: ${t(p.nameKey)}`} onClick={() => onChange(mountPart(save, p.id))}>
                       {t("erower.garage.mount")}
                     </Button>
@@ -286,7 +306,7 @@ export const Garage = ({ save, onChange, onStartRide }: GarageProps) => {
                   const price = offerPrice(p);
                   const afford = save.money >= price;
                   return (
-                    <PartCard key={p.id} part={p} t={tt}>
+                    <PartCard key={p.id} part={p} t={tt} extra={<RangePreview save={save} part={p} t={tt} />}>
                       <span className="text-sm font-semibold tabular-nums">
                         {price === 0 ? t("erower.garage.free") : t("erower.garage.price", { price })}
                       </span>

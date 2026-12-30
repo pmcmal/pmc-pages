@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { SaveState } from "../types";
-import { makePart } from "./catalog";
+import { makePart, tierOf } from "./catalog";
+import { CHALLENGES } from "./challenges";
 import {
   applyWear, bikeSellPrice, buyPart, mountPart, needsSideGig, offerPrice, partSellPrice, partValue,
-  ensureMarketCoverage, refreshMarket, SLOTS, sellBike, sellPart, sideGig, unlockedTier, unmountPart,
+  ensureMarketCoverage, MARKET_SIZE, refreshMarket, SLOTS, sellBike, sellPart, sideGig, TIER_UNLOCKS, unlockedTier, unmountPart,
 } from "./economy";
 import { newGame, validateSave } from "./save";
 
@@ -68,10 +69,10 @@ describe("magazyn i montaz", () => {
 });
 
 describe("targ", () => {
-  it("ma 6 ofert o unikalnych id i stanie 0.5-1", () => {
+  it("ma MARKET_SIZE ofert o unikalnych id i stanie 0.5-1", () => {
     const m = newGame().market;
-    expect(m).toHaveLength(6);
-    expect(new Set(m.map((p) => p.id)).size).toBe(6);
+    expect(m).toHaveLength(MARKET_SIZE);
+    expect(new Set(m.map((p) => p.id)).size).toBe(MARKET_SIZE);
     for (const p of m) {
       expect(p.condition).toBeGreaterThanOrEqual(0.5);
       expect(p.condition).toBeLessThanOrEqual(1);
@@ -100,12 +101,27 @@ describe("targ", () => {
   });
   it("po odblokowaniu pojawia sie wyzszy poziom, a odblokowania wynikaja z wyzwan", () => {
     expect(unlockedTier([])).toBe(0);
-    expect(unlockedTier(["wiatrak"])).toBe(1);
-    expect(unlockedTier(["wiatrak", "jezioro", "powiat"])).toBe(3);
-    const g = { ...newGame(), completedChallenges: ["wiatrak", "jezioro", "powiat"] };
+    expect(unlockedTier(["wiatrak"])).toBe(0);
+    expect(unlockedTier(["sklep"])).toBe(1);
+    expect(unlockedTier(["sklep", "miasteczko"])).toBe(2);
+    expect(unlockedTier(["sklep", "miasteczko", "powiat"])).toBe(3);
+    // odblokowania z CHALLENGES zgadzaja sie z economy.TIER_UNLOCKS (opis w garazu = dzialanie)
+    for (const c of CHALLENGES) expect(TIER_UNLOCKS[c.id] ?? 0).toBe(c.unlocksTier);
+    const g = { ...newGame(), completedChallenges: ["sklep", "miasteczko", "powiat"] };
     const seen = new Set<string>();
     for (let i = 0; i < 40; i++) refreshMarket({ ...g, ridesCount: i }).market.forEach((p) => seen.add(p.catalogId));
     expect(seen.has("mid750") || seen.has("szosa") || seen.has("lifepo48")).toBe(true);
+  });
+  it("po kazdym odblokowaniu kazde gniazdo ma oferte z dwoch najwyzszych poziomow (jest czym ulepszac)", () => {
+    for (const done of [["sklep"], ["sklep", "miasteczko"], ["sklep", "miasteczko", "powiat"]]) {
+      const top = unlockedTier(done);
+      for (let i = 0; i < 10; i++) {
+        const m = refreshMarket({ ...newGame(), completedChallenges: done, ridesCount: i }).market;
+        for (const slot of SLOTS) {
+          expect(m.some((p) => p.slot === slot && tierOf(p) >= top - 1 && tierOf(p) > 0)).toBe(true);
+        }
+      }
+    }
   });
 });
 
@@ -174,5 +190,19 @@ describe("gra sie nie blokuje (brak czesci na targu)", () => {
     const sold = sellBike(noTiresMarket(newGame())).save;
     const ids = sold.market.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe("stare zapisy po zmianie odblokowan", () => {
+  it("zaliczony sklep i targ z samym tierem 0: po wczytaniu targ ma towar z poziomu 1", () => {
+    const g = newGame();
+    const old = JSON.parse(JSON.stringify({ ...g, completedChallenges: ["sklep"], ridesCount: 3 }));
+    expect(old.market.every((p: { catalogId: string }) => tierOf(makePart(p.catalogId, 1)) === 0)).toBe(true);
+    const fixed = validateSave(old)!;
+    expect(fixed.market.some((p) => tierOf(p) >= 1)).toBe(true);
+  });
+  it("nowa gra bez wyzwan: targ zostaje bez zmian", () => {
+    const g = newGame();
+    expect(validateSave(JSON.parse(JSON.stringify(g)))!.market.map((p) => p.id)).toEqual(g.market.map((p) => p.id));
   });
 });

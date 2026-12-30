@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makePart } from "./catalog";
+import { MARKET_SIZE } from "./economy";
 import { loadSave, newGame, SAVE_KEY, storeSave, validateSave } from "./save";
 
 class MemStorage {
@@ -16,7 +17,7 @@ describe("newGame", () => {
     const g = newGame();
     expect(g.money).toBe(300);
     expect(Object.values(g.build).every(Boolean)).toBe(true);
-    expect(g.market).toHaveLength(6);
+    expect(g.market).toHaveLength(MARKET_SIZE);
     const ids = [...Object.values(g.build), ...g.market].map((p) => p!.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(g.nextId).toBeGreaterThan(Math.max(...ids.map((i) => Number(i.slice(1)))));

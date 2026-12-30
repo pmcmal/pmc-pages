@@ -89,7 +89,9 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
 
   // Jezdziec: zmeczony bez wspomagania (assist 0) nie ma czym jechac i musi odpoczac.
   // Ze wspomaganiem zmeczony dalej pedaluje (moc nog spada do 50%) i silnik pomaga.
-  const pedal = it.exhausted && assist === 0 ? 0 : pedalIn;
+  // Bez mocy silnika (odciety przez za wysokie napiecie) jedzie sie jak na samych nogach.
+  const legsOnly = assist === 0 || stats.maxWheelPower <= 0;
+  const pedal = it.exhausted && legsOnly ? 0 : pedalIn;
   const legP = pedal * LEG_POWER * (0.5 + 0.5 * state.stamina);
 
   // Wspomaganie: tylko przy pedalowaniu, z miekkim wygaszaniem powyzej limitu.
@@ -175,7 +177,7 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
     const share = legP + wheelMotor > 0 ? legP / (legP + wheelMotor) : 1;
     // Wspomaganie 0 = jazda na samych nogach: mecza sie
     // w skali mapy jak bateria - inaczej jazda na nogach bila zasiegiem elektryka.
-    const legsAlone = assist === 0;
+    const legsAlone = legsOnly;
     const drainS = legsAlone ? (STAMINA_DRAIN_S * STAMINA_SCALE) / MAP_SCALE : STAMINA_DRAIN_S;
     state.stamina = Math.max(0, state.stamina - (pedal * (0.5 + 0.5 * state.stamina) * share * dt) / drainS);
   } else {
@@ -191,7 +193,7 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
   // Koniec: na samych nogach (wspomaganie 0) opadniecie z sil konczy jazde. Ze wspomaganiem
   // zmeczony jezdziec tylko slabiej pedaluje, a dalej ciagnie silnik - limitem jest bateria.
   // Do tego rower stojacy IDLE_END_S (np. gracz przestal jechac) tez konczy jazde.
-  if (assist === 0 && it.exhausted) state.finished = true;
+  if (legsOnly && it.exhausted) state.finished = true;
   if (state.speed < 0.5 && state.time > IDLE_END_S) it.idleTime += dt;
   else it.idleTime = 0;
   if (it.idleTime >= IDLE_END_S) state.finished = true;
