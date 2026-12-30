@@ -16,11 +16,12 @@ const MAX_DT = 0.25;
 export const STAMINA_SCALE = 4;
 /** Czas pelnego wyczerpania sil przy ciaglym pedalowaniu bez silnika [s swiata]. */
 const STAMINA_DRAIN_S = 360 / STAMINA_SCALE;
-/** Odpoczynek: 0..1 w tylu sekundach swiata. */
-const STAMINA_REST_S = 90 / STAMINA_SCALE;
-/** Bez wspomagania jazda konczy sie, gdy sily < tego progu i rower stoi przez IDLE_END_S. */
-const GIVE_UP_STAMINA = 0.3;
-const IDLE_END_S = 3;
+/** Odpoczynek w trakcie jazdy jest 3x wolniejszy niz zmeczenie: inaczej naprzemienne
+ * pedalowanie i toczenie sie dawalo nieskonczona jazde na samych nogach (exploit:
+ * startowym rowerem nad morze bez kupowania czesci). */
+const STAMINA_REST_S = (STAMINA_DRAIN_S * 3) / 1;
+/** Rower stoi (< 0.5 m/s) przez tyle sekund = koniec jazdy, przy kazdym wspomaganiu. */
+const IDLE_END_S = 4;
 const EXHAUSTED_BELOW = 0.05;
 const EXHAUSTED_UNTIL = 0.15;
 const WALL_DISTANCE = 6;
@@ -172,7 +173,11 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
   it.pedalEnergyWh += (legP * dt * MAP_SCALE) / 3600; // jak bateria: w skali mapy
   if (pedal > 0.1) {
     const share = legP + wheelMotor > 0 ? legP / (legP + wheelMotor) : 1;
-    state.stamina = Math.max(0, state.stamina - (pedal * (0.5 + 0.5 * state.stamina) * share * dt) / STAMINA_DRAIN_S);
+    // Wspomaganie 0 = jazda na samych nogach: mecza sie
+    // w skali mapy jak bateria - inaczej jazda na nogach bila zasiegiem elektryka.
+    const legsAlone = assist === 0;
+    const drainS = legsAlone ? (STAMINA_DRAIN_S * STAMINA_SCALE) / MAP_SCALE : STAMINA_DRAIN_S;
+    state.stamina = Math.max(0, state.stamina - (pedal * (0.5 + 0.5 * state.stamina) * share * dt) / drainS);
   } else {
     state.stamina = Math.min(1, state.stamina + dt / STAMINA_REST_S);
   }
@@ -183,9 +188,11 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
     it.exhausted = false;
   }
 
-  // Koniec bez wspomagania: jezdziec wyczerpany i rower stoi (3 s). Prog sil to 0.3 (a nie 0.02),
-  // bo odpoczynek odnawia sily szybciej, niz rower zdazy sie zatrzymac.
-  if (assist === 0 && state.stamina < GIVE_UP_STAMINA && state.speed < 0.5) it.idleTime += dt;
+  // Koniec: na samych nogach (wspomaganie 0) opadniecie z sil konczy jazde. Ze wspomaganiem
+  // zmeczony jezdziec tylko slabiej pedaluje, a dalej ciagnie silnik - limitem jest bateria.
+  // Do tego rower stojacy IDLE_END_S (np. gracz przestal jechac) tez konczy jazde.
+  if (assist === 0 && it.exhausted) state.finished = true;
+  if (state.speed < 0.5 && state.time > IDLE_END_S) it.idleTime += dt;
   else it.idleTime = 0;
   if (it.idleTime >= IDLE_END_S) state.finished = true;
 

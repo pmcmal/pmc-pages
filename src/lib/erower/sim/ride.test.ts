@@ -42,6 +42,24 @@ describe("ride", () => {
     expect(st.lean).toBeGreaterThan(0);
     expect(st.lateral).toBeGreaterThan(lat0);
   });
+  it("same nogi (wspomaganie 0) koncza jazde i nie bija zasiegu elektryka", () => {
+    const ctx = ctxOf(T1, flat);
+    const legs = run(ctx, inp({ assist: 0 }), 3600);
+    const ebike = run(ctx, inp({ assist: 2 }), 3600);
+    expect(legs.finished).toBe(true);
+    expect(legs.s).toBeLessThan(ebike.s * 0.5);
+  });
+  it("naprzemienne pedalowanie i toczenie sie na samych nogach tez sie konczy", () => {
+    const ctx = ctxOf(T1, flat);
+    const st = createRide(ctx);
+    for (let t = 0; t < 3600 && !st.finished; t += 0.1) {
+      // gracz "oszczedza sily": pedaluje do 40%, odpoczywa do 90%
+      const pedal = st.stamina > 0.4 && (t % 60 < 20) ? 1 : 0;
+      stepRide(st, inp({ assist: 0, pedal }), 0.1, ctx);
+    }
+    expect(st.finished).toBe(true);
+    expect(st.time).toBeLessThan(3600);
+  });
   it("podjazd jest wolniejszy niz plaski odcinek", () => {
     const a = run(ctxOf(T1, flat), inp(), 30);
     const b = run(ctxOf(T1, hill), inp(), 30);
@@ -116,11 +134,12 @@ describe("ride", () => {
     expect(st.finished).toBe(true);
     expect(st.energyWh).toBe(hillCtx.stats.energyWh);
   });
-  it("sily jezdzca spadaja do zera w ~90 s pelnego pedalowania bez silnika", () => {
+  it("na samych nogach (wspomaganie 0) sily spadaja w skali mapy: kilkanascie-kilkadziesiat sekund", () => {
     const ctx = ctxOf(T1, flat);
-    const st = run(ctx, inp({ assist: 0 }), 60);
-    expect(st.stamina).toBeLessThan(0.55);
-    expect(st.stamina).toBeGreaterThan(0.1);
+    const st = run(ctx, inp({ assist: 0 }), 10);
+    expect(st.stamina).toBeLessThan(0.75);
+    expect(st.stamina).toBeGreaterThan(0.25);
+    expect(run(ctx, inp({ assist: 0 }), 60).finished).toBe(true);
   });
   it("punkty kontrolne trafiaja do podsumowania z czasem", () => {
     const ctx = ctxOf(T2, flat);
