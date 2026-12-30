@@ -93,6 +93,9 @@ export class RideScene {
   private cssW = 640;
   private cssH = 360;
   private first = true;
+  /** Czy canvas ma juz narysowana klatke (po zmianie rozmiaru trzeba ja od razu powtorzyc). */
+  private drawn = false;
+  private pendingLevel: QualityLevel | null = null;
   private time = 0;
   private autoTimes: number[] = [];
   private autoElapsed = 0;
@@ -168,6 +171,7 @@ export class RideScene {
     this.level = level;
     this.world.setQuality(level);
     this.applyQuality();
+    this.drawn = false; // swiat jest teraz pusty, narysuje go dopiero frame()
     this.resize(this.cssW, this.cssH);
     this.first = true; // przebuduj caly zasieg od razu
   }
@@ -260,6 +264,8 @@ export class RideScene {
     st.height = "100%";
     this.camera.aspect = Math.max(2, cssW) / Math.max(2, cssH);
     this.camera.updateProjectionMatrix();
+    // setSize czysci bufor: bez narysowania w tym samym zadaniu mignela by czarna klatka (obrot telefonu)
+    if (this.drawn) this.redraw();
   }
 
   /** Impuls kamery po uderzeniu (dziura, garb); pomijany przy prefers-reduced-motion. */
@@ -269,8 +275,50 @@ export class RideScene {
 
   // ------------------------------------------------------------------ klatka
 
+  /**
+   * Przygotowanie przed odslonieciem jazdy: buduje swiat wokol startu i kompiluje shadery, zeby
+   * pierwsze klatki na telefonie nie trwaly sekundami (czarny ekran). Czas jazdy stoi (dt = 0).
+   */
+  async prepare(state: RideState, input: RideInput) {
+    this.frame(state, input, 0, false);
+    const warm = this.world.warmup();
+    this.scene.add(warm.group);
+    // pies, traktor i pogoda sa na starcie ukryte: na czas rozgrzewki pokazujemy wszystko
+    const hidden: THREE.Object3D[] = [];
+    const culled: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o);
+        o.visible = true;
+      }
+      if (o.frustumCulled) {
+        culled.push(o);
+        o.frustumCulled = false;
+      }
+    });
+    try {
+      // limit czasu: po utracie kontekstu WebGL compileAsync moglby czekac w nieskonczonosc
+      await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise((r) => setTimeout(r, 8000))]);
+      this.redraw(); // wgrywa tez geometrie, tekstury i shadery mapy cieni
+    } finally {
+      for (const o of hidden) o.visible = false;
+      for (const o of culled) o.frustumCulled = true;
+      this.scene.remove(warm.group);
+      warm.dispose();
+    }
+    this.redraw();
+    this.drawn = true;
+  }
+
   /** Aktualizuje scene wg stanu jazdy i rysuje klatke. dt w sekundach. */
-  frame(state: RideState, input: RideInput, dt: number) {
+  frame(state: RideState, input: RideInput, dt: number, draw = true) {
+    // zmiana jakosci na poczatku klatki: czysci canvas, wiec rysujemy go jeszcze w tym samym zadaniu
+    if (this.pendingLevel) {
+      const next = this.pendingLevel;
+      this.pendingLevel = null;
+      this.setQuality(next);
+      this.onQualityChange?.(next);
+    }
     const track = this.track;
     this.time += dt;
     const wasFirst = this.first;
@@ -345,7 +393,9 @@ export class RideScene {
     this.eventsView.update(state, dt, this.time);
     this.updateWeather(state, speed, dt, heading);
 
-    this.renderer.render(this.scene, this.camera);
+    if (!draw) return;
+    this.redraw();
+    this.drawn = true;
     this.sampleFps(dt);
   }
 
@@ -382,7 +432,7 @@ export class RideScene {
 
   /** Autodobor jakosci: pierwsze AUTO_WINDOW sekund (po rozgrzewce shaderow) liczymy czasy klatek. */
   private sampleFps(dt: number) {
-    if (this.autoDone) return;
+    if (this.autoDone || dt <= 0) return;
     this.autoFrames++;
     if (this.autoFrames <= 25) return; // kompilacja shaderow i budowa pierwszych kawalkow
     if (dt * 1000 < 250) this.autoTimes.push(dt * 1000);
@@ -390,10 +440,7 @@ export class RideScene {
     if (this.autoElapsed >= AUTO_WINDOW) {
       this.autoDone = true;
       const next = chooseQuality(this.autoTimes, this.level);
-      if (next !== this.level) {
-        this.setQuality(next);
-        this.onQualityChange?.(next);
-      }
+      if (next !== this.level) this.pendingLevel = next;
     }
   }
 

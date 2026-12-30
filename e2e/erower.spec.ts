@@ -5,6 +5,7 @@ import { test, expect } from "./fixtures";
 // pokazuje komunikat o bledzie i test jest pomijany z opisem, a nie czerwony.
 test.describe("/e-rower", () => {
   test("garaz, jazda, pauza i ekran wyniku", async ({ page, isMobile }) => {
+    test.setTimeout(150_000); // SwiftShader na CPU kompiluje shadery i buduje swiat kilkadziesiat sekund
     await page.goto("/e-rower");
     // h1 jest sr-only (aplikacyjny garaz nie ma naglowka strony), wiec sprawdzamy obecnosc
     await expect(page.locator("h1").first()).toBeAttached();
@@ -17,6 +18,8 @@ test.describe("/e-rower", () => {
     await expect(canvas.or(noGl)).toBeVisible({ timeout: 15_000 });
     test.skip(await noGl.isVisible(), "WebGL niedostepne w tej przegladarce (SwiftShader wylaczony)");
     await expect(canvas).toBeVisible();
+    // ekran ladowania (modele, swiat, shadery) znika dopiero po narysowaniu sceny
+    await expect(page.getByTestId("ride-loading")).toHaveCount(0, { timeout: 60_000 });
 
     // HUD: predkosc, bateria i nastepny cel
     await expect(page.getByText("km/h")).toBeVisible();
@@ -46,11 +49,13 @@ test.describe("/e-rower", () => {
 
   test("dotyk: sterowanie ekranowe pokazuje sie na urzadzeniu dotykowym", async ({ page, isMobile }) => {
     test.skip(!isMobile, "tylko projekt mobilny");
+    test.setTimeout(150_000); // SwiftShader na CPU kompiluje shadery i buduje swiat kilkadziesiat sekund
     await page.goto("/e-rower");
     await page.getByRole("button", { name: /Jazda testowa/i }).click();
     const noGl = page.getByText("Nie udało się uruchomić grafiki 3D");
     await expect(page.getByRole("button", { name: "Pedałuj" }).or(noGl)).toBeVisible({ timeout: 15_000 });
     test.skip(await noGl.isVisible(), "WebGL niedostepne w tej przegladarce");
+    await expect(page.getByTestId("ride-loading")).toHaveCount(0, { timeout: 60_000 });
     await expect(page.getByRole("button", { name: "Hamuj" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Pauza" })).toBeVisible();
   });
