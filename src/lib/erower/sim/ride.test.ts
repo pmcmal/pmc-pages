@@ -3,6 +3,7 @@ import { createTrack } from "../track";
 import type { BikeBuild, RideContext, RideInput, RideState } from "../types";
 import { computeStats } from "./bike";
 import { makePart } from "./catalog";
+import { MAP_SCALE } from "../scale";
 import { createRide, stepRide, summarize } from "./ride";
 
 const track = createTrack(1990);
@@ -77,27 +78,55 @@ describe("ride", () => {
     };
     expect(f()).toEqual(f());
   });
-  it("jazda konczy sie po wyczerpaniu baterii i sil", () => {
+  it("pusta bateria konczy jazde od razu (zdarzenie battery:empty)", () => {
     const ctx = ctxOf(T1);
     const st = createRide(ctx);
     const events = new Set<string>();
+    let emptyStep = -1;
     for (let i = 0; i < 400_000 && !st.finished; i++) {
       stepRide(st, inp({ steer: -st.lateral * 0.5 }), 0.25, ctx);
       st.events.forEach((e) => events.add(e));
+      if (st.events.includes("battery:empty")) emptyStep = i;
     }
     expect(st.finished).toBe(true);
     expect(st.energyWh).toBe(0);
-    for (const e of ["battery:20", "battery:5", "battery:empty", "tired"]) expect(events.has(e)).toBe(true);
+    for (const e of ["battery:20", "battery:5", "battery:empty"]) expect(events.has(e)).toBe(true);
+    // zdarzenie padlo w tym samym kroku, w ktorym jazda sie skonczyla
+    expect(emptyStep).toBeGreaterThan(0);
     // po zakonczeniu stan juz sie nie zmienia
     const s0 = st.s;
     stepRide(st, inp(), 0.1, ctx);
     expect(st.s).toBe(s0);
   });
+  it("zuzycie baterii jest MAP_SCALE razy wieksze na metr swiata niz w skali 1:1", () => {
+    const ctx = ctxOf(T2, flat);
+    const st = run(ctx, inp({ assist: 3 }), 20);
+    // 20 s swiata przy ~100 W elektrycznych = 0.55 Wh w skali 1:1, tutaj 20x wiecej
+    const used = ctx.stats.energyWh - st.energyWh;
+    expect(used).toBeGreaterThan(0.55 * MAP_SCALE * 0.4);
+  });
+  it("bez wspomagania jazda konczy sie, gdy jezdziec opadnie z sil i rower stoi", () => {
+    const hillCtx = ctxOf(T1, { ...flat, slopeAt: () => 0.15 });
+    const st = createRide(hillCtx);
+    const events = new Set<string>();
+    for (let i = 0; i < 40_000 && !st.finished; i++) {
+      stepRide(st, inp({ assist: 0 }), 0.25, hillCtx);
+      st.events.forEach((e) => events.add(e));
+    }
+    expect(st.finished).toBe(true);
+    expect(st.energyWh).toBe(hillCtx.stats.energyWh);
+  });
+  it("sily jezdzca spadaja do zera w ~90 s pelnego pedalowania bez silnika", () => {
+    const ctx = ctxOf(T1, flat);
+    const st = run(ctx, inp({ assist: 0 }), 60);
+    expect(st.stamina).toBeLessThan(0.55);
+    expect(st.stamina).toBeGreaterThan(0.1);
+  });
   it("punkty kontrolne trafiaja do podsumowania z czasem", () => {
     const ctx = ctxOf(T2, flat);
     const st = createRide(ctx);
     const events: string[] = [];
-    for (let i = 0; i < 40_000 && st.s < 3100; i++) {
+    for (let i = 0; i < 40_000 && st.s < 160; i++) {
       stepRide(st, inp({ assist: 4 }), 0.25, ctx);
       events.push(...st.events);
     }
@@ -105,7 +134,10 @@ describe("ride", () => {
     expect(events).toContain("checkpoint:sklep");
     expect(sum.checkpoints[0].id).toBe("sklep");
     expect(sum.checkpoints[0].time).toBeGreaterThan(0);
-    expect(sum.distance).toBe(st.s);
+    // podsumowanie w jednostkach gry: dystans i czas razy MAP_SCALE
+    expect(sum.distance).toBeCloseTo(st.s * MAP_SCALE, 6);
+    expect(sum.time).toBeCloseTo(st.time * MAP_SCALE, 6);
+    expect(sum.checkpoints[0].time).toBeLessThanOrEqual(sum.time);
     expect(sum.maxSpeed).toBeGreaterThan(3);
     expect(sum.pedalEnergyWh).toBeGreaterThan(0);
     expect(sum.energyUsedWh).toBeGreaterThan(0);

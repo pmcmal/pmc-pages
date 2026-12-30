@@ -43,7 +43,8 @@ export function computeStats(build: BikeBuild): BikeStats {
   const offroadGrip = tires?.offroadGrip ?? 0.3;
   const speedLimitKmh = controller?.speedLimitKmh ?? 25;
 
-  // Szybkie oszacowanie: 20 km/h po plaskim asfalcie, wspomaganie 3. Silnik daje
+  // Szybkie oszacowanie (w km GRY, czyli tak jak licznik): zuzycie bateria jest
+  // przeliczone na skale mapy w ride.ts, wiec zasieg w km gry = zasieg realny. 20 km/h po plaskim asfalcie, wspomaganie 3. Silnik daje
   // tyle, ile trzeba (ale nie wiecej niz 55% mocy maks.), reszte dokladaja nogi.
   let estimatedRangeKm = 0;
   if (complete && efficiency > 0 && energyWh > 0) {

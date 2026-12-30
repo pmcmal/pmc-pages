@@ -94,7 +94,7 @@ export interface BikeStats {
   rollingFactor: number;
   offroadGrip: number;
   speedLimitKmh: number;
-  /** Szacowany zasieg na plaskim przy 20 km/h i wspomaganiu 3 [km]. */
+  /** Szacowany zasieg na plaskim przy 20 km/h i wspomaganiu 3 [km GRY]. */
   estimatedRangeKm: number;
   /** Ostrzezenia do pokazania w garazu: klucze i18n, np. "erower.warn.voltageMismatch". */
   warnings: string[];
@@ -120,7 +120,7 @@ export interface RideInput {
 
 /** Stan jazdy (sim/ride.ts) - wszystko, czego potrzebuje render i HUD. */
 export interface RideState {
-  /** Pozycja wzdluz trasy [m]. */
+  /** Pozycja wzdluz trasy [m swiata]; metry gry = s * MAP_SCALE. */
   s: number;
   /** Odsuniecie od osi drogi [m], + w prawo. */
   lateral: number;
@@ -135,11 +135,11 @@ export interface RideState {
   assist: number;
   /** Moc silnika w tej chwili [W] (do HUD). */
   motorPower: number;
-  /** Czas jazdy [s]. */
+  /** Czas jazdy [s swiata]; sekundy gry = time * MAP_SCALE. */
   time: number;
   /** Nawierzchnia pod kolem w tej chwili. */
   surface: Surface;
-  /** Koniec: rozladowana bateria + brak sil, albo gracz zakonczyl. */
+  /** Koniec: rozladowana bateria (od razu), brak sil bez wspomagania, albo gracz zakonczyl. */
   finished: boolean;
   /** Zdarzenia z tej klatki (np. "pothole", "puddle", "checkpoint:sklep") do dzwiekow/HUD. */
   events: string[];
@@ -169,15 +169,22 @@ export interface TrackPoint {
   heading: number;
 }
 
-/** Podsumowanie jazdy (sim/ride.ts -> ekran wyniku i wyzwania). */
+/**
+ * Podsumowanie jazdy (sim/ride.ts -> ekran wyniku i wyzwania). Dystans i czasy sa
+ * w JEDNOSTKACH GRY (scale.ts): swiat jest MAP_SCALE razy krotszy, wiec
+ * distance = s * MAP_SCALE, time = czas swiata * MAP_SCALE (srednia = realne km/h).
+ */
 export interface RideSummary {
+  /** Dystans [m gry]. */
   distance: number;
+  /** Czas jazdy [s gry]. */
   time: number;
+  /** Maks. predkosc [m/s] - realna, bez skali. */
   maxSpeed: number;
   energyUsedWh: number;
   /** Energia z nog jezdzca [Wh] (wyzwanie "bez pedalowania"). */
   pedalEnergyWh: number;
-  /** Id punktow kontrolnych, do ktorych dojechal, z czasem dojazdu [s]. */
+  /** Id punktow kontrolnych, do ktorych dojechal, z czasem dojazdu [s gry]. */
   checkpoints: Array<{ id: string; time: number }>;
   obstaclesHit: number;
 }
@@ -196,7 +203,7 @@ export interface SaveState {
   bikesSold: number;
   /** Licznik do nadawania id czesciom. */
   nextId: number;
-  /** Najlepszy dystans [m] obecnym rowerem (zeruje sie przy zmianie czesci i sprzedazy); premia za zasieg. */
+  /** Najlepszy dystans [m gry] obecnym rowerem (zeruje sie przy zmianie czesci i sprzedazy); premia za zasieg. */
   bikeBestDistance?: number;
 }
 

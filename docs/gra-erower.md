@@ -2,11 +2,24 @@
 
 Trasa w grze: `/e-rower`. Kod: `src/lib/erower/` + `src/pages/ERower.tsx`.
 
+## Skala mapy (scale.ts)
+Realistyczna fizyka daje jazdę 1:1 trwającą od 57 minut (pierwszy rower) do 5 godzin (najlepszy). Dlatego **mapa jest `MAP_SCALE = 20` razy krótsza** (sklep 150 m, morze 6 km), a gracz widzi **jednostki gry**.
+- Fizyka i prędkościomierz zostają realistyczne (świat). Dystans gry = `s · 20`, czas gry = `czas · 20`, więc średnia (dystans gry / czas gry) to realne km/h.
+- Zużycie baterii i energia z nóg są liczone `× MAP_SCALE` na krok. `RideState.energyWh` zostaje w pełnych Wh pakietu, a zasięg w km gry równa się dawnemu zasięgowi w km (`estimatedRangeKm`, balans).
+- `RideSummary.distance` [m gry] i `time` [s gry] (też czasy punktów kontrolnych) są już w jednostkach gry. Dzięki temu wyzwania, zużycie części, premia za zasięg i zapis (`bestDistance`) nie zmieniły ani jednej liczby. `RideState.s/time` zostają w jednostkach świata.
+- Trasa 7500 m = 150 km gry. Punkty kontrolne: sklep 150 m, wiatrak 400, miasteczko 750, jezioro 1250, powiat 2000, miasto 3500, morze 6000. Fale wysokości i ich amplitudy są dzielone przez 20, więc nachylenia fizyczne są te same.
+- `HEIGHT_EXAGGERATION = 4`: `heightAt` i `pointAt().y` (render) mają przewyższenia ×4, żeby pagórki były widoczne. `slopeAt` (fizyka) jest bez przesady. Kamera pochyla rower o `atan(slopeAt · 4)`.
+- Zakręty: fale krzywizny 600/250 m, minimalny promień > 60 m (test), a teren renderuje się do ±60 m od osi, więc siatka się nie zagina.
+- Nawierzchnie co 120 m, działki (ziemia, bez przeszkód) przez pierwsze 100 m. Przeszkody co 60 m: 1 / 1-2 / 2-3 (asfalt / szuter / ziemia), czyli jedna co kilka-kilkanaście sekund.
+- Siła jeźdźca: `STAMINA_SCALE = 4` (pełne pedałowanie bez silnika ok. 90 s, odpoczynek ok. 22 s).
+- Koniec jazdy: bateria 0 = koniec od razu (`battery:empty`), albo bez wspomagania (assist 0) siła < 0,3 i rower stoi 3 s.
+- Bot (asysta 2) w skali świata: start ok. 5,9 km gry w 1,4 min jazdy, tier 3 ok. 121 km gry w 14,6 min jazdy. Test pilnuje widełek i czasu.
+
 ## Pętla
 1. **Garaż na działce** (React UI): składasz rower z części (rama, silnik, bateria, sterownik, opony), kupujesz używane części na targu, sprzedajesz zbędne.
-2. **Jazda testowa** (3D, three.js, styl PS1): ruszasz z działek drogą przez wieś do miasteczka i dalej. Jedziesz, aż padnie bateria i siły. Liczy się dystans.
+2. **Jazda testowa** (3D, three.js, styl PS1): ruszasz z działek drogą przez wieś do miasteczka i dalej. Jedziesz, aż padnie bateria (koniec od razu). Liczy się dystans w km gry.
 3. **Wynik**: dystans, punkty kontrolne, wyzwania. Możesz **sprzedać rower**: cena = wartość części + premia za udokumentowany zasięg („przejechał 23 km na jednym ładowaniu”). Za pieniądze kupujesz lepsze części, potem następna jazda.
-4. **Wyzwania** dają pieniądze i odblokowują lepszy towar na targu. Finał: dojechać nad morze (120 km).
+4. **Wyzwania** dają pieniądze i odblokowują lepszy towar na targu. Finał: dojechać nad morze (120 km gry).
 
 ## Fizyka (sim/ride.ts)
 - Siły wzdłuż drogi: `F = F_motor + F_nogi − F_toczenia − F_powietrza − m·g·sin(θ) − F_hamulca`.
@@ -16,13 +29,13 @@ Trasa w grze: `/e-rower`. Kod: `src/lib/erower/` + `src/pages/ERower.tsx`.
   - Moc przechodzi w siłę jako `F = P / max(v, 1.5)`, żeby ruszanie nie dzieliło przez zero.
 - **Jeździec**:
   - Moc nóg `pedal · 130 W · (0.4 + 0.6·stamina)`.
-  - Siła (`stamina`) spada przy pedałowaniu (pełne pedałowanie: ok. 6 minut z 1 do 0, z wspomaganiem wolniej proporcjonalnie do udziału silnika) i odnawia się, gdy nie pedałujesz.
+  - Siła (`stamina`) spada przy pedałowaniu (pełne pedałowanie bez silnika: ok. 90 s z 1 do 0, ze wspomaganiem wolniej proporcjonalnie do udziału silnika) i odnawia się w ok. 22 s, gdy nie pedałujesz. Wyczerpany jeździec bez wspomagania nie pedałuje, dopóki nie odpocznie.
 - **Wspomaganie (PAS)**: silnik działa tylko przy pedałowaniu (`pedal > 0.1`).
   - Poziom `assist` 0..5 → ułamek mocy maks.: `[0, 0.2, 0.35, 0.55, 0.75, 1]`.
   - Powyżej `speedLimitKmh` wspomaganie wygasa liniowo w 2 km/h.
   - Mid-drive (`kind: "mid"`): na podjazdach > 4% sprawność +5% (lepsze przełożenie).
 - **Bateria**:
-  - Pobór `P_el = P_motor / efficiency`.
+  - Pobór `P_el = P_motor / efficiency`, w czasie świata liczony `× MAP_SCALE` (patrz „Skala mapy”).
   - Energia użyteczna: li-ion 0.9, LiFePO4 0.95, ołowiowa 0.5 pojemności (głębokie rozładowanie). Ołowiowa traci dodatkowo 20% przy dużym prądzie (efekt Peukerta, uproszczony).
   - Napięcie packa poza ±20% napięcia silnika daje sprawność −15% i ostrzeżenie.
 - **Skręt**: `lateral += steer · f(v)`.
@@ -34,7 +47,8 @@ Trasa w grze: `/e-rower`. Kod: `src/lib/erower/` + `src/pages/ERower.tsx`.
   - kałuża: −10% i zdarzenie `puddle`;
   - garb: −5%.
 - **Koniec jazdy** (`finished`):
-  - bateria pusta, `stamina < 0.05` i `v < 0.5 m/s` przez 3 s;
+  - bateria pusta (od razu);
+  - bez wspomagania: `stamina < 0.3` i `v < 0.5 m/s` przez 3 s;
   - albo gracz kliknie „Wracam”.
 - `events`: `pothole`, `puddle`, `bump`, `checkpoint:<id>`, `battery:20`, `battery:5`, `battery:empty`, `tired`.
 
@@ -45,15 +59,15 @@ Ceny w zł, rynek wtórny. Poziomy (`tier`) odblokowują się wyzwaniami.
 |---|---|---|---|---|
 | Rama | Wigry z piwnicy (16 kg, CdA 0.55, bateria ≤ 3 kg, 80 zł) | Góral z OLX (15 kg, 0.6, 5 kg, 250) | Trekking alu (13 kg, 0.5, 6 kg, 600) / Cargo (22 kg, 0.65, 12 kg, 1500) | Szosa karbon (8 kg, 0.4, 4 kg, 3500) |
 | Silnik | Z wkrętarki (150 W, 18 V, sprawn. 0.55, 2 kg, 40) | Hub 250 W 36 V (0.78, 3.5 kg, 400) | Hub 500 W 48 V (0.8, 4.5 kg, 700) / Mid 350 W 36 V (0.85, 3.2 kg, 1400) | Mid 750 W 48 V (0.86, 4 kg, 2500) |
-| Bateria | Żelowe 2×12 V 7 Ah (ołów, 12S1P × 2 V, 4.4 kg, 120) | 18650 z laptopów 10S2P (2.0 Ah, 5 A/ogn., stan 0.7, 1.1 kg, 150) | 10S4P 36 V 10 Ah (2.5 Ah, 10 A, 2.6 kg, 650) / 13S4P 48 V 14 Ah (3.5 Ah, 10 A, 3.4 kg, 1300) | LiFePO4 16S1P 48 V 20 Ah (3.2 V, 40 A, 9 kg, 2200) |
+| Bateria | Żelowe 2×12 V 3.5 Ah (ołów, 12S1P × 2 V, 4.4 kg, 120) | 18650 z laptopów 10S2P (2.0 Ah, 5 A/ogn., stan 0.7, 1.1 kg, 150) | 10S4P 36 V 10 Ah (2.5 Ah, 10 A, 2.6 kg, 650) / 13S4P 48 V 14 Ah (3.4 Ah, 10 A, 3.4 kg, 1300) | LiFePO4 16S1P 48 V 20 Ah (3.2 V, 40 A, 9 kg, 2200) |
 | Sterownik | 15 A, 25 km/h (80) | 22 A, 25 km/h (200) | 30 A, 45 km/h „odblokowany” (450) | Sinus 40 A, 45 km/h (900) |
 | Opony | Łyse (opór 1.4, grip 0.3, 0 zł) | Trekking (1.0, 0.5, 120) | Terenowe (1.25, 1.0, 200) / Slick (0.75, 0.2, 250) | Uniwersalne pancerne (0.9, 0.6, 300) |
 
-- **Start**: 300 zł + rower z tieru 0 (kompletny, kiepski). Pierwsza jazda: ok. 4–7 km.
+- **Start**: 300 zł + rower z tieru 0 (kompletny, kiepski). Pierwsza jazda: ok. 4–7 km gry (ok. 1,5 min jazdy).
 - **Balans (test jednostkowy pilnuje)**:
   - najlepszy rower tieru 1: 15–30 km;
   - tieru 2: 35–60 km;
-  - tieru 3: ≥ 120 km możliwe przy oszczędnej jeździe (asysta 2, pedałowanie).
+  - tieru 3: ≥ 120 km gry możliwe przy oszczędnej jeździe (asysta 2, pedałowanie).
   - Liczyć symulacją na trasie z `createTrack(1990)` z prostym „botem” (pedal 1, assist 2, steer trzyma środek).
 - **Zużycie**: stan części spada z kilometrami (opony 0.4%/km, bateria 1% na jazdę, reszta 0.1%/km) i od dziur.
 - **Wartość części**: `basePrice · (0.3 + 0.6·condition)`.
@@ -67,11 +81,11 @@ Ceny w zł, rynek wtórny. Poziomy (`tier`) odblokowują się wyzwaniami.
 ## Wyzwania (sim/challenges.ts)
 | id | Warunek | Nagroda |
 |---|---|---|
-| sklep | dojedź do sklepu (3 km) | 150 zł |
+| sklep | dojedź do sklepu (3 km gry = 150 m) | 150 zł |
 | wiatrak | dojedź pod wiatrak (8 km) | 300 zł, **tier 1** |
 | bez-nog | do sklepu bez pedałowania ponad 20% energii z nóg | 400 zł |
 | miasteczko | dojedź do miasteczka (15 km) | 500 zł |
-| kurier | do miasteczka w < 40 min | 600 zł |
+| kurier | do miasteczka w < 40 min gry | 600 zł |
 | jezioro | nad jezioro (25 km) | 800 zł, **tier 2** |
 | handlarz | sprzedaj rower za ≥ 1500 zł | 300 zł |
 | lekkoduch | rower < 22 kg i dystans > 20 km | 700 zł |
@@ -83,9 +97,9 @@ Ceny w zł, rynek wtórny. Poziomy (`tier`) odblokowują się wyzwaniami.
 - three.js, render do niskiej rozdzielczości (wysokość 240–360 px zależnie od jakości) i skalowanie `nearest`.
   - Styl PS1: przyciąganie wierzchołków do siatki ekranu w shaderze (`onBeforeCompile`), mgła, mało poligonów, kolory płaskie lub z małymi teksturami z `<canvas>`.
 - Świat generowany kawałkami po 200 m wokół gracza (recykling):
-  - wstęga drogi z kolorem nawierzchni + teren po bokach (±60 m, wysokość z drogi + szum);
+  - wstęga drogi z kolorem nawierzchni + teren po bokach (±60 m, wysokość z drogi + szum, wiersze co 4 m);
   - drzewa i słupy z liniami (instancing);
-  - na pierwszym km działki: płoty, altanki, grządki;
+  - na pierwszych 100 m działki: płoty, altanki, grządki, brama „Działki” (25 m);
   - przy punktach kontrolnych domy, sklep z szyldem, wiatrak na wzgórzu, jezioro, bloki miasta;
   - tablice z nazwą miejscowości;
   - przeszkody z `track.obstaclesBetween`.
@@ -93,11 +107,11 @@ Ceny w zł, rynek wtórny. Poziomy (`tier`) odblokowują się wyzwaniami.
 - Kamera za rowerem, łagodnie podążająca, przechył z `lean`.
 - **HUD**:
   - bateria % i Wh;
-  - prędkość km/h, dystans km;
+  - prędkość km/h (realna), dystans w km gry;
   - poziom wspomagania;
   - pasek sił;
   - moc silnika W;
-  - następny punkt kontrolny i odległość do niego;
+  - następny punkt kontrolny i odległość do niego (w jednostkach gry);
   - komunikaty zdarzeń („Dziura!”, „Sklep — 3 km!”, „Bateria 20%”).
 - **Sterowanie**:
   - Klawiatura: W/↑ pedałuj, A/D/←/→ skręt, S/↓ hamulec, Q/E lub 1–5 wspomaganie, Esc pauza, „Wracam” w pauzie.

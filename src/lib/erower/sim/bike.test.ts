@@ -29,7 +29,7 @@ describe("computeStats", () => {
   });
   it("olow wydaje tylko polowe pojemnosci, a LiFePO4 95%", () => {
     const lead = computeStats(mk(["wigry", "wkretarka", "zelowe", "ster15", "lyse"]));
-    expect(lead.energyWh).toBeCloseTo(24 * 7 * 0.5, 4);
+    expect(lead.energyWh).toBeCloseTo(24 * 3.5 * 0.5, 4);
     const fe = computeStats(mk(["cargo", "mid750", "lifepo48", "sinus40", "pancerne"]));
     expect(fe.energyWh).toBeCloseTo(51.2 * 20 * 0.95, 3);
   });

@@ -71,10 +71,10 @@ export const CATALOG: CatalogEntry[] = [
   motor("mid350", 2, "mid", 350, 36, 0.85, 3.2, 1400),
   motor("mid750", 3, "mid", 750, 48, 0.86, 4, 2500),
   // Baterie: lead 12 ogniw po 2 V = 24 V (dwa akumulatory 12 V w szereg)
-  battery("zelowe", 0, "lead", 12, 1, 7, 2, 15, 4.4, 120, 0.6),
+  battery("zelowe", 0, "lead", 12, 1, 3.5, 2, 15, 4.4, 120, 0.6),
   battery("laptopowe", 1, "li-ion", 10, 2, 2.0, 3.6, 5, 1.1, 150, 0.7),
   battery("pack36", 2, "li-ion", 10, 4, 2.5, 3.6, 10, 2.6, 650),
-  battery("pack48", 2, "li-ion", 13, 4, 3.5, 3.6, 10, 3.4, 1300),
+  battery("pack48", 2, "li-ion", 13, 4, 3.4, 3.6, 10, 3.4, 1300),
   battery("lifepo48", 3, "lifepo4", 16, 1, 20, 3.2, 40, 9, 2200, 1),
   // Sterowniki
   controller("ster15", 0, 15, 25, 80),

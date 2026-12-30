@@ -1,5 +1,6 @@
 // Test balansu: prosty bot (pedal 1, wspomaganie 2, trzyma srodek drogi) jedzie po
-// trasie createTrack(1990) az do konca jazdy. Zasiegi musza mieszczac sie w widelkach z docs.
+// trasie createTrack(1990) az do konca jazdy (pusta bateria = koniec od razu).
+// Zasiegi [km GRY] musza mieszczac sie w widelkach z docs, a czas jazdy swiata w widelkach nizej.
 import { describe, expect, it } from "vitest";
 import { createTrack } from "../track";
 import type { BikeBuild, RideContext, RideInput } from "../types";
@@ -14,7 +15,7 @@ export function buildFrom(ids: [string, string, string, string, string], conditi
   return { frame, motor, battery, controller, tires };
 }
 
-export function botDistanceKm(build: BikeBuild, assist = 2, dt = 0.25): number {
+export function botRide(build: BikeBuild, assist = 2, dt = 0.25) {
   const ctx: RideContext = { stats: computeStats(build), track };
   const state = createRide(ctx);
   const input: RideInput = { steer: 0, pedal: 1, brake: 0, assist };
@@ -22,8 +23,12 @@ export function botDistanceKm(build: BikeBuild, assist = 2, dt = 0.25): number {
     input.steer = Math.max(-1, Math.min(1, -state.lateral * 0.5));
     stepRide(state, input, dt, ctx);
   }
-  return summarize(state, ctx).distance / 1000;
+  const sum = summarize(state, ctx);
+  // km gry, czas swiata [s] (realny czas jazdy) i czas gry [s]
+  return { km: sum.distance / 1000, worldS: state.time, gameS: sum.time };
 }
+
+export const botDistanceKm = (build: BikeBuild, assist = 2, dt = 0.25): number => botRide(build, assist, dt).km;
 
 const START = ["wigry", "wkretarka", "zelowe", "ster15", "lyse"] as const;
 const TIER1 = ["goral", "hub250", "laptopowe", "ster22", "trekkingowe"] as const;
@@ -40,5 +45,24 @@ describe("balans (bot)", () => {
     const km = botDistanceKm(buildFrom([...ids] as [string, string, string, string, string]));
     expect(km).toBeGreaterThanOrEqual(lo);
     expect(km).toBeLessThanOrEqual(hi);
+  });
+});
+
+describe("czas jazdy bota (swiat, realne sekundy)", () => {
+  it("start: 45 s .. 4 min", () => {
+    const r = botRide(buildFrom([...START] as [string, string, string, string, string]));
+    expect(r.worldS).toBeGreaterThanOrEqual(45);
+    expect(r.worldS).toBeLessThanOrEqual(4 * 60);
+  });
+  it("tier 3: najwyzej 20 min", () => {
+    const r = botRide(buildFrom([...TIER3] as [string, string, string, string, string]));
+    expect(r.worldS).toBeLessThanOrEqual(20 * 60);
+  });
+  it("czas gry = czas swiata * skala, srednia gry to realne km/h", () => {
+    const r = botRide(buildFrom([...TIER1] as [string, string, string, string, string]));
+    expect(r.gameS).toBeCloseTo(r.worldS * 20, 0);
+    const avgKmh = r.km / (r.gameS / 3600);
+    expect(avgKmh).toBeGreaterThan(8);
+    expect(avgKmh).toBeLessThan(35);
   });
 });

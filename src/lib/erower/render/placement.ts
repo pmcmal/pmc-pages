@@ -1,6 +1,7 @@
 // Pozycje w swiecie: trasa jest 1D (s) z odsunieciem bocznym (lateral), a render
 // potrzebuje x/y/z. Czyste funkcje bez three.js, zeby dalo sie je testowac
 // i zeby sim, kamera i generator terenu liczyly wysokosc dokladnie tak samo.
+import { worldFromGameKm } from "../scale";
 import type { Track } from "../track";
 
 export interface WorldPos {
@@ -38,6 +39,20 @@ export function terrainNoise(s: number, l: number): number {
   );
 }
 
+/** Dzialki (ziemia, plot, altany) zajmuja pierwsze metry trasy [m swiata]. */
+export const PLOTS_END = 100;
+/** Brama "Dzialki" nad droga [m swiata]. */
+export const PLOTS_GATE_S = 25;
+
+/**
+ * Polowa dlugosci zabudowy wokol punktu kontrolnego [m swiata]: w tym pasie nie ma
+ * drzew ani rozrzuconych domow. Miasteczko/powiat/miasto to 11 par domow co 26 m (+-130 m),
+ * reszta to kilka budynkow. Test pilnuje, zeby sasiednie pasy sie nie nachodzily.
+ */
+export const CHECKPOINT_CLEARANCE: Record<string, number> = {
+  sklep: 48, wiatrak: 60, miasteczko: 140, jezioro: 60, powiat: 140, miasto: 140, morze: 40,
+};
+
 export interface WaterBody {
   id: string;
   /** Srodek po trasie [m], polowa dlugosci [m], szerokosc zalewu od drogi [m]. */
@@ -50,10 +65,14 @@ export interface WaterBody {
   color: number;
 }
 
-/** Jezioro przy checkpoincie "jezioro" (25 km) i morze (120 km), oba po prawej stronie. */
+/**
+ * Jezioro przy checkpoincie "jezioro" (25 km gry = 1250 m) i morze (120 km gry = 6000 m),
+ * oba po prawej stronie. Dlugosci w metrach swiata: zbiorniki sa krotsze niz w skali 1:1,
+ * ale nadal na kilkanascie sekund jazdy.
+ */
 export const WATER_BODIES: readonly WaterBody[] = [
-  { id: "lake", s: 25_000, halfLength: 420, nearLateral: 16, farLateral: 150, depth: 6, color: 0x3f7fa8 },
-  { id: "sea", s: 120_000, halfLength: 1400, nearLateral: 20, farLateral: 260, depth: 7, color: 0x2f6f99 },
+  { id: "lake", s: worldFromGameKm(25), halfLength: 110, nearLateral: 16, farLateral: 110, depth: 6, color: 0x3f7fa8 },
+  { id: "sea", s: worldFromGameKm(120), halfLength: 300, nearLateral: 20, farLateral: 200, depth: 7, color: 0x2f6f99 },
 ];
 
 /** Glebokosc niecki wodnej w punkcie (s, lateral): 0 poza zbiornikiem. */

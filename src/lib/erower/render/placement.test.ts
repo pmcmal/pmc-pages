@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createTrack } from "../track";
-import { groundHeight, rightVector, waterDip, worldPos } from "./placement";
+import { CHECKPOINT_CLEARANCE, groundHeight, PLOTS_END, rightVector, waterDip, WATER_BODIES, worldPos } from "./placement";
 
 const track = createTrack(1990);
 
@@ -46,22 +46,49 @@ describe("worldPos", () => {
 
 describe("groundHeight", () => {
   it("na jezdni = wysokosc drogi", () => {
-    for (const s of [100, 3000, 9000]) {
+    for (const s of [50, 150, 3000, 7000]) {
       expect(groundHeight(track, s, 0)).toBeCloseTo(track.heightAt(s));
       expect(groundHeight(track, s, track.halfWidthAt(s) * 0.9)).toBeCloseTo(track.heightAt(s));
     }
   });
   it("ciagla wzdluz trasy (brak szwow na granicy kawalkow)", () => {
     for (const lat of [-30, -8, 8, 30]) {
-      const a = groundHeight(track, 4000 - 1e-4, lat);
-      const b = groundHeight(track, 4000 + 1e-4, lat);
+      const a = groundHeight(track, 400 - 1e-4, lat);
+      const b = groundHeight(track, 400 + 1e-4, lat);
       expect(Math.abs(a - b)).toBeLessThan(0.01);
     }
   });
   it("jezioro obniza teren po prawej stronie, nie po lewej", () => {
-    expect(waterDip(25_000, 40)).toBeGreaterThan(3);
-    expect(waterDip(25_000, -40)).toBe(0);
-    expect(waterDip(20_000, 40)).toBe(0);
-    expect(groundHeight(track, 25_000, 40)).toBeLessThan(track.heightAt(25_000) - 2);
+    expect(waterDip(1250, 40)).toBeGreaterThan(3);
+    expect(waterDip(1250, -40)).toBe(0);
+    expect(waterDip(1000, 40)).toBe(0);
+    expect(groundHeight(track, 1250, 40)).toBeLessThan(track.heightAt(1250) - 2);
+  });
+});
+
+describe("rekwizyty przy punktach kontrolnych w skali mapy", () => {
+  it("pasy zabudowy sasiednich punktow sie nie nachodza i nie wchodza na dzialki", () => {
+    const cps = track.checkpoints;
+    for (let i = 1; i < cps.length; i++) {
+      const gap = cps[i].s - cps[i - 1].s;
+      expect(gap).toBeGreaterThan(CHECKPOINT_CLEARANCE[cps[i].id] + CHECKPOINT_CLEARANCE[cps[i - 1].id]);
+    }
+    expect(cps[0].s - CHECKPOINT_CLEARANCE[cps[0].id]).toBeGreaterThanOrEqual(PLOTS_END);
+  });
+  it("zbiorniki wodne leza przy swoich punktach i nie nachodza na zabudowe", () => {
+    const byId = Object.fromEntries(track.checkpoints.map((c) => [c.id, c.s]));
+    const lake = WATER_BODIES[0];
+    const sea = WATER_BODIES[1];
+    expect(lake.s).toBe(byId.jezioro);
+    expect(sea.s).toBe(byId.morze);
+    expect(lake.s - lake.halfLength).toBeGreaterThan(byId.miasteczko + CHECKPOINT_CLEARANCE.miasteczko);
+    expect(lake.s + lake.halfLength).toBeLessThan(byId.powiat - CHECKPOINT_CLEARANCE.powiat);
+  });
+  it("teren przy jeziorze i wiatraku ma ciagla wysokosc (bez szczelin miedzy kawalkami 200 m)", () => {
+    for (const s of [199.999, 399.999, 1199.999]) {
+      for (const lat of [-40, 5, 40, 60]) {
+        expect(Math.abs(groundHeight(track, s, lat) - groundHeight(track, s + 0.002, lat))).toBeLessThan(0.05);
+      }
+    }
   });
 });

@@ -10,6 +10,7 @@ import { RideInputController } from "../input";
 import { RideAudio, loadSoundEnabled, storeSoundEnabled } from "../render/audio";
 import type { QualityLevel } from "../render/quality";
 import { RideScene } from "../render/scene";
+import { toGameKm, toGameMeters } from "../scale";
 import { createRide, stepRide, summarize } from "../sim/ride";
 import type { Track } from "../track";
 import type { BikeBuild, BikeStats, RideContext, RideState, RideSummary } from "../types";
@@ -48,7 +49,11 @@ interface HudEls {
   next?: HTMLElement | null;
 }
 
-const fmtDistance = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+// Dystans z toru jest w metrach swiata; gracz widzi jednostki gry (scale.ts).
+const fmtDistance = (worldM: number) => {
+  const m = toGameMeters(worldM);
+  return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`;
+};
 
 export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProps) => {
   const { t } = useTranslation();
@@ -202,7 +207,7 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
       else if (ev.startsWith("checkpoint:")) {
         const id = ev.slice("checkpoint:".length);
         const cp = tr.checkpoints.find((c) => c.id === id);
-        pushMessage(tt("erower.ride.msg.checkpoint", { name: placeNames[id] ?? id, km: cp ? Math.round(cp.s / 1000) : "" }));
+        pushMessage(tt("erower.ride.msg.checkpoint", { name: placeNames[id] ?? id, km: cp ? Math.round(toGameKm(cp.s)) : "" }));
       }
     };
 
@@ -217,7 +222,7 @@ export const RideView = ({ build, stats, track, onFinish, onQuit }: RideViewProp
       }
       if (h.wh) h.wh.textContent = String(Math.round(state.energyWh));
       if (h.speed) h.speed.textContent = String(Math.round(state.speed * 3.6));
-      if (h.km) h.km.textContent = (state.s / 1000).toFixed(2);
+      if (h.km) h.km.textContent = toGameKm(state.s).toFixed(2);
       if (h.assist) h.assist.textContent = `${state.assist}/5`;
       if (h.stamina) h.stamina.style.width = `${Math.max(0, Math.min(1, state.stamina)) * 100}%`;
       if (h.power) h.power.textContent = String(Math.round(state.motorPower));

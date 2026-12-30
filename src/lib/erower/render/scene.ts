@@ -2,6 +2,7 @@
 // skalowany przez CSS `image-rendering: pixelated`), niebo, swiat, rower i kamera.
 // Pelne sprzatanie w dispose(): geometrie, materialy, tekstury, renderer.
 import * as THREE from "three";
+import { HEIGHT_EXAGGERATION } from "../scale";
 import type { Track } from "../track";
 import type { BikeBuild, RideInput, RideState } from "../types";
 import { MeshBuilder } from "./builder";
@@ -209,7 +210,8 @@ export class RideScene {
     this.prevLateral = state.lateral;
     const targetYaw = Math.max(-0.5, Math.min(0.5, Math.atan2(latDot, Math.max(speed, 2))));
     this.yaw += (targetYaw - this.yaw) * Math.min(1, dt * 8);
-    const targetPitch = Math.atan(track.slopeAt(state.s));
+    // render ma przesadzone przewyzszenia, wiec pochylenie roweru tez (inaczej "lata" nad droga)
+    const targetPitch = Math.atan(track.slopeAt(state.s) * HEIGHT_EXAGGERATION);
     this.pitch += (targetPitch - this.pitch) * Math.min(1, dt * 6);
 
     const heading = p.heading - this.yaw;

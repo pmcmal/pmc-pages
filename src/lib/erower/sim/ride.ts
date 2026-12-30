@@ -2,15 +2,25 @@
 // zmeczeniem, wspomaganie PAS, bateria, przeszkody i punkty kontrolne.
 // stepRide mutuje stan i nie alokuje w petli klatki; liczniki pomocnicze (ktorych
 // nie ma w RideState) trzymamy w WeakMap, wiec stan pozostaje zgodny z typem.
+import { MAP_SCALE } from "../scale";
 import type { RideContext, RideInput, RideState, RideSummary, TrackObstacle } from "../types";
 import { AIR_DENSITY, assistFraction, CRR, G, LEG_POWER, RIDER_MASS } from "./physics";
 
 /** Maks. krok czasu: render moze dac duzy dt po zawieszeniu karty. */
 const MAX_DT = 0.25;
-/** Czas pelnego wyczerpania sil przy ciaglym pedalowaniu bez silnika [s]. */
-const STAMINA_DRAIN_S = 360;
-/** Odpoczynek: 0..1 w tylu sekundach. */
-const STAMINA_REST_S = 90;
+/**
+ * Sily jezdzca zmieniaja sie tyle razy szybciej niz w realu. Bateria jest
+ * przyspieszona MAP_SCALE razy (20x), ale nogi 20x szybciej to przesada:
+ * 4x daje pelne pedalowanie bez silnika na ok. 90 s, a sila ma znaczenie w 1-15 min jazdy.
+ */
+export const STAMINA_SCALE = 4;
+/** Czas pelnego wyczerpania sil przy ciaglym pedalowaniu bez silnika [s swiata]. */
+const STAMINA_DRAIN_S = 360 / STAMINA_SCALE;
+/** Odpoczynek: 0..1 w tylu sekundach swiata. */
+const STAMINA_REST_S = 90 / STAMINA_SCALE;
+/** Bez wspomagania jazda konczy sie, gdy sily < tego progu i rower stoi przez IDLE_END_S. */
+const GIVE_UP_STAMINA = 0.3;
+const IDLE_END_S = 3;
 const EXHAUSTED_BELOW = 0.05;
 const EXHAUSTED_UNTIL = 0.15;
 const WALL_DISTANCE = 6;
@@ -30,7 +40,6 @@ interface Internal {
   idleTime: number;
   flag20: boolean;
   flag5: boolean;
-  flagEmpty: boolean;
 }
 
 const internals = new WeakMap<RideState, Internal>();
@@ -43,7 +52,7 @@ export function createRide(ctx: RideContext): RideState {
   internals.set(state, {
     pedalEnergyWh: 0, maxSpeed: 0, obstaclesHit: 0, checkpoints: [], nextCheckpoint: 0,
     obstacles: [], hit: [], windowStart: 0, windowEnd: -1, exhausted: false, idleTime: 0,
-    flag20: false, flag5: false, flagEmpty: ctx.stats.energyWh <= 0,
+    flag20: false, flag5: false,
   });
   return state;
 }
@@ -77,9 +86,9 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
     wall = true;
   }
 
-  // Jezdziec: zmeczony z pustym akumulatorem nie ma juz czym jechac i musi odpoczac.
-  // Przy zywej baterii zmeczony dalej pedaluje (moc nog spada do 40%) i silnik pomaga.
-  const pedal = it.exhausted && it.flagEmpty ? 0 : pedalIn;
+  // Jezdziec: zmeczony bez wspomagania (assist 0) nie ma czym jechac i musi odpoczac.
+  // Ze wspomaganiem zmeczony dalej pedaluje (moc nog spada do 50%) i silnik pomaga.
+  const pedal = it.exhausted && assist === 0 ? 0 : pedalIn;
   const legP = pedal * LEG_POWER * (0.5 + 0.5 * state.stamina);
 
   // Wspomaganie: tylko przy pedalowaniu, z miekkim wygaszaniem powyzej limitu.
@@ -147,18 +156,20 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
     state.events.push(`checkpoint:${cp.id}`);
   }
 
-  // Bateria.
-  const used = (electric * dt) / 3600;
+  // Bateria: zuzycie x MAP_SCALE, bo mapa jest tyle razy krotsza (energyWh zostaje w Wh pakietu,
+  // zeby HUD pokazywal prawdziwy pakiet).
+  const used = (electric * dt * MAP_SCALE) / 3600;
   state.energyWh = Math.max(0, state.energyWh - used);
   const cap = stats.energyWh;
   if (cap > 0) {
     if (!it.flag20 && state.energyWh < 0.2 * cap) { it.flag20 = true; state.events.push("battery:20"); }
     if (!it.flag5 && state.energyWh < 0.05 * cap) { it.flag5 = true; state.events.push("battery:5"); }
   }
-  if (!it.flagEmpty && state.energyWh <= 0) { it.flagEmpty = true; state.events.push("battery:empty"); }
+  // Pusta bateria = koniec jazdy od razu (zdarzenie dla dzwieku i komunikatu).
+  if (state.energyWh <= 0) { state.events.push("battery:empty"); state.finished = true; }
 
   // Sily jezdzca: drenaz proporcjonalny do udzialu nog w napedzie, odpoczynek gdy nie pedaluje.
-  it.pedalEnergyWh += (legP * dt) / 3600;
+  it.pedalEnergyWh += (legP * dt * MAP_SCALE) / 3600; // jak bateria: w skali mapy
   if (pedal > 0.1) {
     const share = legP + wheelMotor > 0 ? legP / (legP + wheelMotor) : 1;
     state.stamina = Math.max(0, state.stamina - (pedal * (0.5 + 0.5 * state.stamina) * share * dt) / STAMINA_DRAIN_S);
@@ -172,10 +183,11 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
     it.exhausted = false;
   }
 
-  // Koniec: bateria pusta, jezdziec zmeczony i stoi (3 s).
-  if (it.flagEmpty && it.exhausted && state.speed < 0.5) it.idleTime += dt;
+  // Koniec bez wspomagania: jezdziec wyczerpany i rower stoi (3 s). Prog sil to 0.3 (a nie 0.02),
+  // bo odpoczynek odnawia sily szybciej, niz rower zdazy sie zatrzymac.
+  if (assist === 0 && state.stamina < GIVE_UP_STAMINA && state.speed < 0.5) it.idleTime += dt;
   else it.idleTime = 0;
-  if (it.idleTime >= 3) state.finished = true;
+  if (it.idleTime >= IDLE_END_S) state.finished = true;
 
   // Przechyl do renderu (z predkosci i skretu).
   // Dodatni = w prawo (jak lateral); rower przechyla sie w strone skretu.
@@ -183,16 +195,20 @@ export function stepRide(state: RideState, input: RideInput, dt: number, ctx: Ri
   return state;
 }
 
-/** Gracz konczy jazde albo sim ustawil finished. */
+/**
+ * Gracz konczy jazde albo sim ustawil finished. Podsumowanie jest w JEDNOSTKACH GRY:
+ * distance = metry gry (s * MAP_SCALE), time = sekundy gry (czas * MAP_SCALE), czasy
+ * punktow kontrolnych tez w sekundach gry. maxSpeed zostaje realna [m/s].
+ */
 export function summarize(state: RideState, ctx: RideContext): RideSummary {
   const it = internals.get(state);
   return {
-    distance: state.s,
-    time: state.time,
+    distance: state.s * MAP_SCALE,
+    time: state.time * MAP_SCALE,
     maxSpeed: it ? it.maxSpeed : state.speed,
     energyUsedWh: Math.max(0, ctx.stats.energyWh - state.energyWh),
     pedalEnergyWh: it ? it.pedalEnergyWh : 0,
-    checkpoints: it ? it.checkpoints.map((c) => ({ ...c })) : [],
+    checkpoints: it ? it.checkpoints.map((c) => ({ id: c.id, time: c.time * MAP_SCALE })) : [],
     obstaclesHit: it ? it.obstaclesHit : 0,
   };
 }

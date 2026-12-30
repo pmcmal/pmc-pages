@@ -3,15 +3,17 @@
 // jest zwalniana od razu). Teren, droga, domy i drzewa to funkcje (s, lateral),
 // wiec dwa sasiednie kawalki zawsze pasuja do siebie na styku.
 import * as THREE from "three";
+import { toGameKm, worldFromGameKm } from "../scale";
 import { rng, type Track } from "../track";
 import { MeshBuilder } from "./builder";
 import { applyPs1, type Ps1Uniforms } from "./ps1";
 import { QUALITY, type QualityLevel } from "./quality";
-import { WATER_BODIES, groundHeight, rightVector, waterLevel, worldPos, type WaterBody } from "./placement";
+import { CHECKPOINT_CLEARANCE, PLOTS_END, PLOTS_GATE_S, WATER_BODIES, groundHeight, rightVector, waterLevel, worldPos, type WaterBody } from "./placement";
 import { grainTexture, signTexture, type SignStyle } from "./textures";
 
 export const CHUNK = 200;
-const ROW = 8;
+// gesto, bo zakrety i pagorki w skali mapy maja fale rzedu 35-250 m
+const ROW = 4;
 
 const SURFACE_COLOR: Record<string, number> = {
   asphalt: 0x4b4c52,
@@ -176,7 +178,7 @@ export class World {
     const props = new MeshBuilder();
     const r = rng((this.track.seed * 7919 + index * 104729) >>> 0);
     this.buildObstacles(props, s0, s1);
-    if (s0 < 1200) this.buildPlots(props, chunk, s0, s1);
+    if (s0 < PLOTS_END) this.buildPlots(props, chunk, s0, s1);
     this.buildScatteredHouses(props, r, s0, s1);
     this.buildCheckpoints(props, chunk, s0, s1);
     const geo = props.build();
@@ -197,7 +199,7 @@ export class World {
 
   private groundColor(c: THREE.Color, s: number, l: number) {
     const f = Math.sin(s * 0.0041 + l * 0.011) + Math.sin(s * 0.0017 - l * 0.013 + 1.7);
-    if (Math.abs(s - 120_000) < 1700 && l > 0) {
+    if (Math.abs(s - worldFromGameKm(120)) < 150 && l > 0) {
       c.set(0xdcc790);
     } else if (f > 1.35) {
       c.set(0xcdb04a).lerp(TMP_WHEAT, hash2(s * 0.13, l * 0.17));
@@ -221,7 +223,8 @@ export class World {
     for (let i = 0; i < rows; i++) {
       const s = s0 + i * ROW;
       const hw = t.halfWidthAt(s);
-      const lat = [-70, -34, -16, -hw - 0.5, -hw - 0.12, -hw, hw, hw + 0.12, hw + 0.5, 16, 34, 70];
+      // skrajne punkty +-60 m < min. promien zakretu (~65 m), wiec siatka sie nie zagina na lukach
+      const lat = [-60, -30, -16, -hw - 0.5, -hw - 0.12, -hw, hw, hw + 0.12, hw + 0.5, 16, 30, 60];
       sc.set(SURFACE_COLOR[t.surfaceAt(s + 0.01)]);
       sc.multiplyScalar(0.94 + hash2(s, 1) * 0.1);
       for (let j = 0; j < COLS; j++) {
@@ -304,7 +307,7 @@ export class World {
     const t = this.track;
     const list: Array<[number, number, number, number]> = [];
     for (let s = Math.ceil(s0 / 7) * 7; s < s1; s += 7) {
-      if (t.surfaceAt(s) !== "asphalt" || s < 1000) continue;
+      if (t.surfaceAt(s) !== "asphalt" || s < PLOTS_END) continue;
       const p = t.pointAt(s);
       list.push([p.x, p.y + 0.02, p.z, p.heading]);
     }
@@ -371,9 +374,9 @@ export class World {
   /** Czy miejsce jest zarezerwowane pod zabudowe (bez drzew). */
   private reserved(s: number, l: number): boolean {
     const hw = this.track.halfWidthAt(s);
-    if (s < 1150 && Math.abs(l) < hw + 30) return true;
+    if (s < PLOTS_END + 15 && Math.abs(l) < hw + 30) return true;
     for (const cp of this.track.checkpoints) {
-      if (Math.abs(s - cp.s) < 130 && Math.abs(l) < hw + 34) return true;
+      if (Math.abs(s - cp.s) < (CHECKPOINT_CLEARANCE[cp.id] ?? 60) && Math.abs(l) < hw + 34) return true;
     }
     return false;
   }
@@ -523,7 +526,7 @@ export class World {
     for (const side of [-1, 1]) {
       const fenceL = side * (hw + 3.2);
       const a = Math.max(s0, 30);
-      const e = Math.min(s1, 1100);
+      const e = Math.min(s1, PLOTS_END);
       for (let ps = Math.ceil(a / 34) * 34; ps < e; ps += 34) {
         // jedna dzialka = 34 m wzdluz drogi; bramka w srodku plotu
         const pr = rng((t.seed * 31 + Math.round(ps) * 7 + (side > 0 ? 1 : 2)) >>> 0);
@@ -549,11 +552,11 @@ export class World {
       }
     }
     // brama dzialek: luk nad droga z tablica
-    if (s0 <= 35 && s1 > 35) {
-      const p = worldPos(t, 35, 0);
+    if (s0 <= PLOTS_GATE_S && s1 > PLOTS_GATE_S) {
+      const p = worldPos(t, PLOTS_GATE_S, 0);
       for (const side of [-1, 1]) {
-        const q = worldPos(t, 35, side * 3.6);
-        b.box(q.x, groundHeight(t, 35, side * 3.6) + 2.2, q.z, 0.3, 4.4, 0.3, p.heading, 0x6f4f32);
+        const q = worldPos(t, PLOTS_GATE_S, side * 3.6);
+        b.box(q.x, groundHeight(t, PLOTS_GATE_S, side * 3.6) + 2.2, q.z, 0.3, 4.4, 0.3, p.heading, 0x6f4f32);
       }
       b.box(p.x, p.y + 4.3, p.z, 8.4, 0.5, 0.35, p.heading, 0x6f4f32);
       this.sign(chunk, this.names.plots ?? "Dzialki", undefined, BLUE_SIGN, p.x, p.y + 4.35, p.z, p.heading + Math.PI, 5.6, 2.2, 0.25);
@@ -561,7 +564,7 @@ export class World {
   }
 
   private buildScatteredHouses(b: MeshBuilder, r: () => number, s0: number, s1: number) {
-    if (s0 < 1300) return;
+    if (s0 < 200) return; // chunk 0 to dzialki i sklep
     const t = this.track;
     const roll = r();
     const count = roll < 0.35 ? 0 : roll < 0.75 ? 1 : 2;
@@ -583,7 +586,7 @@ export class World {
       const hw = t.halfWidthAt(cp.s);
       const r = rng((t.seed + Math.round(cp.s)) >>> 0);
       // tablica z nazwa przed punktem + odleglosc w km
-      this.roadSign(b, chunk, cp.s - 45, name, `${Math.round(cp.s / 1000)} km`, GREEN_SIGN);
+      this.roadSign(b, chunk, cp.s - 45, name, `${Math.round(toGameKm(cp.s))} km`, GREEN_SIGN);
 
       if (cp.id === "sklep") {
         const s = cp.s;
@@ -657,7 +660,7 @@ export class World {
       }
     }
     // wjazd na wies: tablica miejscowosci
-    if (s0 <= 1100 && s1 > 1100) this.roadSign(b, chunk, 1100, this.names.village ?? "Wies", undefined, BLUE_SIGN);
+    if (s0 <= PLOTS_END - 15 && s1 > PLOTS_END - 15) this.roadSign(b, chunk, PLOTS_END - 15, this.names.village ?? "Wies", undefined, BLUE_SIGN);
   }
 
   // ---------------------------------------------------------------- tablice
