@@ -20,6 +20,8 @@ const MAX_PARCELS = 12;
 const MAX_DELIVERIES = 6;
 const MAX_POPS = 12;
 const POP_TIME = 0.28;
+// moneta ~0.9 m srednicy: wyrazna z daleka, ale nie wieksza od kola roweru (1.4 zaslanialo pol drogi)
+const COIN_SCALE = 0.75;
 
 const GOLD = 0xffc62b;
 const GREEN = new THREE.Color(0x5dffa6);
@@ -94,7 +96,7 @@ export class Pickups {
     const rimGeo = new THREE.TorusGeometry(0.6, 0.07, 6, 16);
     const mergedCoin = mergeGeometries([coinGeo.toNonIndexed(), rimGeo.toNonIndexed()].map((g, i) => paintGeo(g, i === 0 ? GOLD : 0xfff0a0)), false)!;
     this.coins = mk(mergedCoin, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xc88a10, emissiveIntensity: 0.9 }), MAX_COINS + MAX_POPS);
-    const haloMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });
+    const haloMat = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false });
     this.halo = mk(new THREE.SphereGeometry(1, 10, 8), haloMat, MAX_COINS);
 
     // paczka: karton + jasna tasma (kolory wierzcholkow, jedna siatka)
@@ -167,10 +169,10 @@ export class Pickups {
         continue;
       }
       const p = worldPos(t, c.s, c.lateral);
-      const cy = p.y + 1.0 + Math.sin(time * 3 + c.id) * 0.06;
-      place(this.coins, n, p.x, cy, p.z, time * 3.2 + c.id * 0.7, 1.4);
+      const cy = p.y + 0.85 + Math.sin(time * 3 + c.id) * 0.06;
+      place(this.coins, n, p.x, cy, p.z, time * 3.2 + c.id * 0.7, COIN_SCALE);
       // poswiata pulsuje (migotanie), zeby moneta "iskrzyla"
-      place(this.halo, n, p.x, cy, p.z, 0, 1.55 + Math.sin(time * 5 + c.id * 1.7) * 0.25);
+      place(this.halo, n, p.x, cy, p.z, 0, 0.78 + Math.sin(time * 5 + c.id * 1.7) * 0.1);
       n++;
     }
     const coinsOnly = n;
@@ -183,7 +185,7 @@ export class Pickups {
         continue;
       }
       const k = pop.t / POP_TIME;
-      place(this.coins, n++, pop.x, pop.y + k * 0.7, pop.z, time * 14, 1.4 * (1 + k * 1.1) * (1 - k * k));
+      place(this.coins, n++, pop.x, pop.y + k * 0.7, pop.z, time * 14, COIN_SCALE * (1 + k * 1.1) * (1 - k * k));
     }
     this.coins.count = n;
     this.coins.instanceMatrix.needsUpdate = true;
