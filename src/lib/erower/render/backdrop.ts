@@ -40,6 +40,7 @@ export class Backdrop {
   private rotors: THREE.InstancedMesh | null = null;
   private rotorPos: Array<[number, number, number]> = [];
   private lastS = -1e9;
+  private job: Generator<void> | null = null;
   private quality: QualityLevel;
 
   constructor(private readonly track: Track, quality: QualityLevel, haze: number) {
@@ -83,13 +84,24 @@ export class Backdrop {
   setQuality(q: QualityLevel) {
     if (q === this.quality) return;
     this.quality = q;
+    this.job = null;
     this.lastS = -1e9;
   }
 
   update(s: number, time: number) {
-    if (Math.abs(s - this.lastS) > REBUILD) {
+    // nowa siatka liczy sie po kawalku w kolejnych klatkach (bez przyciec na telefonie), stara w tym
+    // czasie dalej wisi; pierwsza (i po duzym skoku) powstaje od razu
+    const jump = Math.abs(s - this.lastS) > REBUILD * 3;
+    if (jump || (!this.job && Math.abs(s - this.lastS) > REBUILD)) {
       this.lastS = s;
-      this.build(s);
+      this.job = this.build(s);
+      if (jump) while (!this.job.next().done);
+    }
+    if (this.job) {
+      const until = performance.now() + 3;
+      let done = false;
+      while (!done && performance.now() < until) done = !!this.job.next().done;
+      if (done) this.job = null;
     }
     this.animate(time);
   }
@@ -114,20 +126,18 @@ export class Backdrop {
     this.rotorPos = [];
   }
 
-  private build(s: number) {
-    this.clear();
+  private *build(s: number): Generator<void> {
     const t = this.track;
     const cfg = GRID[this.quality];
     const range = QUALITY[this.quality].range;
     const samples: Sample[] = [];
     const from = Math.max(0, s - cfg.half);
     const to = Math.min(t.length, s + Math.max(cfg.half, range) + 200);
-    for (let q = from; q <= to; q += 25) {
+    for (let q = from; q <= to; q += 35) {
       const p = t.pointAt(q);
       samples.push({ s: q, x: p.x, y: p.y, z: p.z, h: p.heading });
     }
     const here = t.pointAt(Math.max(0, s));
-    this.baseY.value = here.y;
 
     /** Wysokosc dalekiego terenu i odleglosc od trasy w punkcie swiata. */
     const probe = (x: number, z: number) => {
@@ -175,7 +185,10 @@ export class Backdrop {
     const x0 = Math.floor((here.x - cfg.half) / cell) * cell;
     const z0 = Math.floor((here.z - cfg.half) / cell) * cell;
     const nodes: Array<ReturnType<typeof probe>> = [];
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) nodes.push(probe(x0 + j * cell, z0 + i * cell));
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) nodes.push(probe(x0 + j * cell, z0 + i * cell));
+      yield;
+    }
     const pos: number[] = [];
     const col: number[] = [];
     const c = new THREE.Color();
@@ -198,41 +211,52 @@ export class Backdrop {
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     g.computeVertexNormals();
-    this.add(new THREE.Mesh(g, this.material), g);
+    yield;
 
     // kepy lasu i pojedyncze gospodarstwa na stalych miejscach swiata (nie przeskakuja po przebudowie)
     const trees: number[][] = [];
     const houses: number[][] = [];
     const churches: number[][] = [];
     const mills: number[][] = [];
-    const scan = (step: number, fn: (x: number, z: number, a: number, b: number, p: ReturnType<typeof probe>) => void, pick: (a: number) => boolean) => {
+    const scan = function* (step: number, fn: (x: number, z: number, a: number, b: number, at: () => ReturnType<typeof probe>) => void, pick: (a: number) => boolean): Generator<void> {
       const ax = Math.ceil((here.x - cfg.half) / step);
       const az = Math.ceil((here.z - cfg.half) / step);
       for (let ix = ax; ix * step < here.x + cfg.half; ix++) {
+        yield;
         for (let iz = az; iz * step < here.z + cfg.half; iz++) {
           const a = hash(ix * 1.31 + step, iz * 0.77);
           if (!pick(a)) continue;
           const x = ix * step + (hash(ix, iz + step) - 0.5) * step * 0.7;
           const z = iz * step + (hash(ix + step, iz) - 0.5) * step * 0.7;
-          fn(x, z, a, hash(ix * 3.3, iz * 5.1), probe(x, z));
+          fn(x, z, a, hash(ix * 3.3, iz * 5.1), () => probe(x, z));
         }
       }
     };
-    scan(34, (x, z, a, b, p) => {
+    yield* scan(34, (x, z, a, b, at) => {
+      // najpierw tanie warunki, dopiero potem probkowanie terenu (to ono kosztuje)
       const forest = hash(Math.floor(x / 190) + 7, Math.floor(z / 190)) < 0.4;
-      if (p.wet || p.d < 80 || trees.length >= cfg.trees || (!forest && a > 0.14)) return;
+      if (trees.length >= cfg.trees || (!forest && a > 0.14)) return;
+      const p = at();
+      if (p.wet || p.d < 80) return;
       trees.push([x, p.y - 0.5, z, 0.8 + b * 0.9]);
     }, (a) => a < 0.6);
-    scan(170, (x, z, _a, b, p) => {
+    yield* scan(170, (x, z, _a, b, at) => {
+      const p = at();
       if (!p.wet && p.d > 100) houses.push([x, p.y, z, b * 6.28]);
     }, (a) => a < 0.4);
-    scan(520, (x, z, _a, b, p) => {
+    yield* scan(520, (x, z, _a, b, at) => {
+      const p = at();
       if (!p.wet && p.d > 190) churches.push([x, p.y, z, b * 6.28]);
     }, (a) => a < 0.45);
-    scan(430, (x, z, _a, b, p) => {
+    yield* scan(430, (x, z, _a, b, at) => {
+      const p = at();
       if (!p.wet && p.d > 260) for (let k = 0; k < 3; k++) mills.push([x + k * 34 * Math.cos(b * 6), p.y - 1, z + k * 34 * Math.sin(b * 6), 0]);
     }, (a) => a > 0.68);
 
+    // wszystko policzone: podmiana starej siatki na nowa w jednej klatce
+    this.clear();
+    this.baseY.value = here.y;
+    this.add(new THREE.Mesh(g, this.material), g);
     this.instances(treeClump(), trees);
     this.instances(farHouse(), houses);
     this.instances(farChurch(), churches);
@@ -275,6 +299,7 @@ export class Backdrop {
   }
 
   dispose() {
+    this.job = null;
     this.clear();
     this.material.dispose();
   }

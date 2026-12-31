@@ -64,8 +64,8 @@ export function fieldTile(track: Track, s: number, l: number): number {
   const hw = track.halfWidthAt(s);
   const sea = WATER_BODIES[1];
   if (Math.abs(s - sea.s) < sea.halfLength + 40 && a > hw + 4) {
-    if (l > 0) return TILE.SAND;
-    if (hash2(Math.floor(s / 5), Math.floor(l / 5)) < 0.55) return TILE.SAND;
+    // po lewej pas piasku z falista granica, dalej trawiaste wydmy (losowe kratki robily szachownice)
+    if (l > 0 || a < hw + 16 + 7 * Math.sin(s * 0.05) + 4 * Math.sin(s * 0.13 + 2)) return TILE.SAND;
     return TILE.TUFTS;
   }
   const cell = hash2(Math.floor(s / 5) + (l < 0 ? 977 : 0), Math.floor(a / 5));

@@ -467,8 +467,8 @@ export class RideScene {
     this.sky.setWeather(Math.min(1, w * 1.1), this.fogColor);
     // bazowe natezenia zaleza od pory dnia i od cieni (applyShadows)
     const [baseHemi, baseSun] = this.lightLevels(this.shadowsOn);
-    this.hemi.intensity = baseHemi * (1 - 0.27 * w);
-    this.sun.intensity = baseSun * (1 - 0.6 * w);
+    this.hemi.intensity = baseHemi * (1 - 0.1 * w);
+    this.sun.intensity = baseSun * (1 - 0.5 * w);
     const wx = Math.sin(heading) * wind;
     const wz = Math.cos(heading) * wind;
     this.world.setWeather(wx, wz, w);
