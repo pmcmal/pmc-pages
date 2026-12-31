@@ -425,7 +425,9 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
           fixedQuality: dbgQuality === "low" || dbgQuality === "medium" || dbgQuality === "high" ? dbgQuality : undefined,
           onQualityChange: setQuality,
         });
-      } catch {
+      } catch (e) {
+        // bez logu blad konstrukcji sceny wygladalby jak brak WebGL - a to moze byc zwykly blad w kodzie
+        console.error("e-rower: nie udalo sie zbudowac sceny", e);
         host.removeChild(canvas);
         setFailed(true);
         return;

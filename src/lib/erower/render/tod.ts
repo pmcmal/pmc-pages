@@ -103,7 +103,8 @@ export const TOD: Record<TimeOfDay, TodPreset> = {
 /** Deterministyczny wybor pory dnia z dowolnej liczby (np. chwili startu jazdy). */
 export function pickTimeOfDay(seed: number): TimeOfDay {
   let h = Math.imul((Math.floor(seed) >>> 0) ^ 0x9e3779b9, 2654435761) >>> 0;
-  h ^= h >>> 15;
+  // >>> 0: XOR w JS daje liczbe ze znakiem, a ujemne h % 3 to ujemny indeks (undefined, scena padala)
+  h = (h ^ (h >>> 15)) >>> 0;
   return TIMES_OF_DAY[h % TIMES_OF_DAY.length];
 }
 
