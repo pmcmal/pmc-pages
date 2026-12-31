@@ -11,6 +11,11 @@ import path from "path";
 const PRECACHE_IGNORE = [
   "**/Admin-*.js",
   "**/TunnelGame-*.js",
+  // Gra e-rower: widok 3D (three.js) i cala logika gry pobieraja sie dopiero po wejsciu na /e-rower.
+  "**/ERower-*.js",
+  "**/RideView-*.js",
+  // three.js: wspolny chunk Tunelu i e-rowera (po dodaniu drugiej gry Rollup wydzielil go z TunnelGame).
+  "**/three.module-*.js",
   "**/client-*.js",
   "**/markdown-*.js",
   "**/PowershellScriptGenerator-*.js",
@@ -78,6 +83,16 @@ export default defineConfig(() => ({
         navigateFallbackDenylist: [/^\/admin/, /^\/api\//, /\.(xml|txt)$/],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
+          {
+            // Modele 3D gry e-rower (GLB i ich tekstury): bez precache, ale po pierwszej jezdzie z cache.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/erower/models/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "erower-models",
+              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             // Dane JSON z public/data (np. cytaty zegara literackiego) - nie sa w
             // precache, a bez nich zegar offline pokazywal "Zegar stanal".

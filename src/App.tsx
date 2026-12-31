@@ -28,6 +28,7 @@ const Gallery = lazy(() => import("./pages/Gallery"));
 const Kwarantanna = lazy(() => import("./pages/Kwarantanna"));
 const LiteraryClock = lazy(() => import("./pages/LiteraryClock"));
 const Laboratorium = lazy(() => import("./pages/Laboratorium"));
+const ERower = lazy(() => import("./pages/ERower"));
 
 const AppRoutes = () => (
   <Routes>
@@ -54,6 +55,7 @@ const AppRoutes = () => (
     <Route path="/galeria" element={<Gallery />} />
     <Route path="/kwarantanna" element={<Kwarantanna />} />
     <Route path="/zegar-literacki" element={<LiteraryClock />} />
+    <Route path="/e-rower" element={<ERower />} />
     {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
     <Route path="*" element={<NotFound />} />
   </Routes>

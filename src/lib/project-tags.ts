@@ -24,6 +24,7 @@ export const PROJECT_TAGS: Record<string, readonly ProjectTag[]> = {
   kalendarzCytatow: ["ai"],
   narzedzia: ["tools"],
   kwarantanna: ["games"],
+  erower: ["games"],
   zegarLiteracki: [],
   // Piaskownica (po promocji trafia na strone glowna pod tym samym kluczem).
   galeria: [],

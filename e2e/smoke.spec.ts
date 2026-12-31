@@ -49,6 +49,8 @@ const routes: Route[] = [
   { path: "/galeria", allowErrors: [/Gallery fetch error/] },
   { path: "/kwarantanna", h1: true },
   { path: "/zegar-literacki", h1: true },
+  // pelnoekranowa gra: h1 jest sr-only, a widocznym "naglowkiem" ekranu jest przycisk JEDZ
+  { path: "/e-rower", noHeading: "button[aria-label=\"Jazda testowa\"]" },
   {
     path: "/takiej/strony/nie-ma",
     title: /^404 — PMCmalec$/,
