@@ -4,8 +4,9 @@
 import type { Track } from "../track";
 import { MeshBuilder } from "./builder";
 import { plant, plantForKind, type Plant } from "./nature";
-import { groundHeight, waterLevel, WATER_BODIES, worldPos } from "./placement";
+import { groundHeight, pondInCell, pondLevel, waterLevel, WATER_BODIES, worldPos } from "./placement";
 import type { Item, Kind } from "./layout";
+import type { Animal } from "./critters";
 import { SIGN_SLOT, TILE, signTileId, type SignStyle } from "./textures";
 
 export interface SignReq {
@@ -30,6 +31,8 @@ export interface EmitCtx {
   /** Wierzcholki kominow (dym) i srodki wiatrakow (obracane lopaty). */
   chimneys: Array<[number, number, number]>;
   windmills: Array<{ x: number; y: number; z: number; rot: number }>;
+  /** Zwierzeta z gotowych modeli (rysowane instancingiem, critters.ts); brak = bryly. */
+  animals?: Animal[];
   /** Lista roslin z gotowych modeli; brak = modele niewczytane, rysujemy bryly. */
   plants?: Plant[];
 }
@@ -1018,6 +1021,65 @@ function fisherEmit(p: Pad, _it: Item, ctx: EmitCtx) {
 
 // ---------------------------------------------------------------- rozdzielnia
 
+// ---------------------------------------------------------------- krajobraz
+
+/** Zastepstwo owcy i konia, gdy modele sie nie wczytaly. */
+function sheep(p: Pad) {
+  p.tex(TILE.WHITE);
+  p.box(0, 0.65, 0, 0.6, 0.55, 0.95, 0xece8dc);
+  p.box(0, 0.85, 0.6, 0.28, 0.3, 0.35, 0x3a3432);
+  for (const sx of [-0.2, 0.2]) for (const sz of [-0.3, 0.3]) p.box(sx, 0.2, sz, 0.1, 0.4, 0.1, 0x3a3432);
+}
+
+function horse(p: Pad) {
+  p.tex(TILE.WHITE);
+  p.box(0, 1.1, 0, 0.55, 0.65, 1.5, 0x7a4a2a);
+  p.box(0, 1.6, 0.85, 0.3, 0.7, 0.4, 0x7a4a2a);
+  for (const sx of [-0.2, 0.2]) for (const sz of [-0.55, 0.55]) p.box(sx, 0.4, sz, 0.12, 0.8, 0.12, 0x3a2a20);
+}
+
+function railfence(p: Pad) {
+  // zerdzie wzdluz drogi (lokalne Z po obrocie "wzdluz"): slupek i dwie poprzeczki
+  p.tex(TILE.WHITE);
+  p.box(0, 0.6, -2.25, 0.16, 1.2, 0.16, 0x8a6a48);
+  p.box(0, 0.95, 0, 0.07, 0.12, 4.5, 0xb89468);
+  p.box(0, 0.55, 0, 0.07, 0.12, 4.5, 0xa8845a);
+}
+
+function stork(p: Pad) {
+  p.tex(TILE.BARK, 2, 2);
+  p.prism(0, 0, 0, 0.18, 0.13, 7, 6, 0x7a6450);
+  p.tex(TILE.HAY, 1, 1);
+  p.lathe(0, 6.9, 0, [[0.2, 0], [0.95, 0.15], [1.05, 0.45], [0.6, 0.4], [0.01, 0.38]], 8, 0x8a6a3a);
+  p.tex(TILE.WHITE);
+  for (const [x, z] of [[-0.25, 0.1], [0.4, -0.25]] as const) {
+    for (const dx of [-0.07, 0.07]) p.box(x + dx, 7.55, z, 0.04, 0.5, 0.04, 0xd8502a);
+    p.box(x, 7.95, z, 0.28, 0.34, 0.66, 0xf6f4ec);
+    p.box(x, 7.98, z - 0.34, 0.24, 0.22, 0.32, 0x23211f);
+    p.box(x, 8.3, z + 0.28, 0.1, 0.5, 0.1, 0xf6f4ec);
+    p.box(x, 8.56, z + 0.36, 0.16, 0.16, 0.24, 0xf6f4ec);
+    p.box(x, 8.53, z + 0.64, 0.06, 0.06, 0.36, 0xd8502a);
+  }
+}
+
+function beehive(p: Pad, it: Item) {
+  const col = pick([0x3f7ac0, 0xe0b020, 0x4f9a50, 0xc85a3a], it.a);
+  p.tex(TILE.PLANKS, 1, 1);
+  p.box(0, 0.62, 0, 0.6, 0.7, 0.55, col);
+  p.gable(0, 0.97, 0, 0.6, 0.55, 0.22, 0x6a5a4a, TILE.PLANKS, TILE.PLANKS, col, 0.08);
+  p.tex(TILE.WHITE);
+  p.box(0, 0.45, 0.29, 0.26, 0.05, 0.04, 0x2a2420);
+  for (const sx of [-0.22, 0.22]) p.box(sx, 0.14, 0, 0.08, 0.28, 0.4, 0x6a4a30);
+}
+
+function woodpile(p: Pad) {
+  p.tex(TILE.BARK, 1, 1);
+  for (let row = 0; row < 3; row++) {
+    for (let i = 0; i < 6 - row; i++) p.wheel(-1.05 + i * 0.42 + row * 0.21, 0.2 + row * 0.36, 0, 0.21, 0.9, row % 2 ? 0xc8a070 : 0xb08858, Math.PI / 2, 6);
+  }
+  p.tex(TILE.WHITE);
+}
+
 type Emitter = (p: Pad, it: Item, ctx: EmitCtx) => void;
 
 const EMITTERS: Partial<Record<Kind, Emitter>> = {
@@ -1025,7 +1087,7 @@ const EMITTERS: Partial<Record<Kind, Emitter>> = {
   flowers: patch, sunflowers: patch, tallgrass: patch, reeds: patch,
   house, barn, haystack, bale, tractor, shrine: (p) => shrine(p), busstop: (p) => busstop(p),
   well: (p) => well(p), rack: (p) => rack(p), bench: (p) => bench(p), mailbox: (p) => mailbox(p), cow: (p) => cow(p), hen, scarecrow: (p) => scarecrow(p),
-  hedge, crop,
+  hedge, crop, sheep: (p) => sheep(p), horse: (p) => horse(p), railfence: (p) => railfence(p), stork: (p) => stork(p), beehive, woodpile: (p) => woodpile(p),
   block, shop, kiosk, vegstand, petrol: (p) => petrol(p), church: (p) => church(p), billboard, trafficsign: trafficSign, lamp: (p) => lamp(p),
   car: (p, it) => carBody(p, pick(CAR_COLORS, it.a), it.b), warehouse,
   plot, gazebo, tunnel: (p) => tunnel(p), bed, compost: (p) => compost(p), barrel, deckchair, wheelbarrow: (p) => wheelbarrow(p), ladder: (p) => ladder(p),
@@ -1072,10 +1134,10 @@ const FOOTPRINT: Partial<Record<Kind, number>> = {
 };
 /** Obiekty z obrotem wzdluz drogi (lokalne X = w poprzek drogi); reszta patrzy frontem na droge. */
 const ALONG: ReadonlySet<Kind> = new Set<Kind>([
-  "car", "plot", "pier", "boat", "fisher", "windbreak", "towel", "sailboat", "hedge", "crop", "reeds", "flowers", "tallgrass", "sunflowers",
+  "car", "railfence", "plot", "pier", "boat", "fisher", "windbreak", "towel", "sailboat", "hedge", "crop", "reeds", "flowers", "tallgrass", "sunflowers",
   "oak", "spruce", "birch", "willow", "pine", "bush", "rock", "tunnel", "bed", "compost", "laundry", "sandcastle", "umbrella",
 ]);
-const RANDOM_YAW: ReadonlySet<Kind> = new Set<Kind>(["cow", "hen", "scarecrow", "tractor", "haystack", "bale"]);
+const RANDOM_YAW: ReadonlySet<Kind> = new Set<Kind>(["cow", "sheep", "horse", "beehive", "hen", "scarecrow", "tractor", "haystack", "bale"]);
 
 export function faceRoad(heading: number, side: number) {
   return heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
@@ -1111,6 +1173,23 @@ export function emitItem(ctx: EmitCtx, it: Item) {
   if (it.k === "kmpost") {
     b.box(pos.x, y + 0.45, pos.z, 0.18, 0.9, 0.12, pos.heading, 0xf2eee0);
     b.box(pos.x, y + 0.82, pos.z, 0.19, 0.2, 0.13, pos.heading, 0xc83a2a);
+    return;
+  }
+  // staw: woda to osobna siatka (world.ts), tu tylko grazel na tafli
+  if (it.k === "pond") {
+    const pd = pondInCell(t, Math.floor(it.s / 290));
+    if (!pd) return;
+    const level = pondLevel(t, pd);
+    b.tex(TILE.WHITE);
+    for (let i = 0; i < 9; i++) {
+      const c = worldPos(t, it.s + (hash(i + it.a * 31) - 0.5) * it.n, it.l + (hash(i * 3 + it.b * 17) - 0.5) * it.n);
+      b.prism(c.x, level + 0.01, c.z, 0.45, 0.45, 0.03, 7, i, i % 3 ? 0x4f8a3a : 0x6a9a40);
+      if (i % 4 === 0) b.prism(c.x, level + 0.03, c.z, 0.13, 0.03, 0.14, 5, i, 0xf6e8f0);
+    }
+    return;
+  }
+  if (ctx.animals && (it.k === "cow" || it.k === "sheep" || it.k === "horse")) {
+    ctx.animals.push({ kind: it.k, x: pos.x, y, z: pos.z, rot, s: 0.9 + it.a * 0.2 });
     return;
   }
   if (ctx.plants && emitPlants(ctx.plants, t, it, pos.x, y, pos.z)) return;

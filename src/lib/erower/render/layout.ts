@@ -3,7 +3,7 @@
 // obiektow, a kazdy obiekt jest sprawdzony - nie wchodzi na jezdnie, do wody ani
 // na inny obiekt. Rysowaniem zajmuje sie props.ts.
 import { rng, type Track } from "../track";
-import { CHECKPOINT_CLEARANCE, PLOTS_END, WATER_BODIES, groundHeight, urbanWeight, waterLevel } from "./placement";
+import { CHECKPOINT_CLEARANCE, PLOTS_END, WATER_BODIES, groundHeight, pondAt, pondInCell, urbanWeight, waterLevel } from "./placement";
 import { TILE } from "./textures";
 
 export const CHUNK = 200;
@@ -15,6 +15,8 @@ export type Kind =
   | "house" | "barn" | "haystack" | "bale" | "tractor" | "shrine" | "busstop" | "well" | "rack" | "bench" | "mailbox" | "cow" | "hen" | "scarecrow" | "hedge"
   // miasto
   | "block" | "shop" | "kiosk" | "vegstand" | "petrol" | "church" | "billboard" | "trafficsign" | "zebra" | "lamp" | "car" | "warehouse" | "kmpost"
+  // krajobraz: zwierzeta, pastwiska, bocian, pasieka, sad, staw
+  | "sheep" | "horse" | "railfence" | "stork" | "beehive" | "woodpile" | "pond"
   // dzialki
   | "plot" | "gazebo" | "tunnel" | "bed" | "compost" | "barrel" | "deckchair" | "wheelbarrow" | "ladder" | "laundry" | "gnome" | "fruittree"
   // punkty kontrolne, woda, plaza
@@ -36,7 +38,7 @@ export interface Item {
 const RADIUS: Partial<Record<Kind, number>> = {
   oak: 2.4, spruce: 1.8, birch: 1.5, willow: 3, pine: 2, bush: 0.9, rock: 0.8, flowers: 1.4, sunflowers: 1.6, tallgrass: 1,
   house: 8, barn: 10, haystack: 2.2, bale: 1.2, tractor: 3, shrine: 1.8, busstop: 3, well: 1.2, rack: 2.2, bench: 1.2, mailbox: 0.4,
-  cow: 1.3, hen: 0.5, scarecrow: 0.8, block: 10, shop: 9, kiosk: 2.2, vegstand: 2.5, petrol: 12, church: 11, billboard: 1.5,
+  cow: 1.3, sheep: 0.9, horse: 1.4, stork: 1, beehive: 0.6, woodpile: 1.3, hen: 0.5, scarecrow: 0.8, block: 10, shop: 9, kiosk: 2.2, vegstand: 2.5, petrol: 12, church: 11, billboard: 1.5,
   trafficsign: 0.4, lamp: 0.4, car: 2.6, warehouse: 12, kmpost: 0.3,
   gazebo: 3.2, tunnel: 3.6, bed: 2.1, compost: 1.1, barrel: 0.6, deckchair: 0.8, wheelbarrow: 1, ladder: 0.6, laundry: 2.6, gnome: 0.3, fruittree: 1.6,
   windbreak: 2.2, umbrella: 1.6, towel: 1.1, sandcastle: 0.9,
@@ -114,6 +116,7 @@ function avenueAt(track: Track, s: number): boolean {
 }
 
 export function inWater(track: Track, s: number, l: number): boolean {
+  if (pondAt(track, s, l, 1.02)) return true;
   if (l <= 0) return false;
   for (const w of WATER_BODIES) {
     if (Math.abs(s - w.s) > w.halfLength + 8) continue;
@@ -158,6 +161,20 @@ export function planChunk(track: Track, index: number, opts: PlanOptions): Item[
   };
   /** Rezerwuje miejsce bez obiektu (np. plac przed sklepem). */
   const reserve = (s: number, l: number, rad: number) => occ.push([s, l, rad]);
+
+  // ---- staw w dolince: trzciny i wierzby na brzegu
+  for (let k = Math.floor(s0 / 290) - 1; k <= Math.floor(s1 / 290) + 1; k++) {
+    const pd = pondInCell(track, k);
+    if (!pd || pd.s < s0 || pd.s >= s1) continue;
+    items.push({ k: "pond", s: pd.s, l: pd.l, a: r(), b: r(), c: r(), n: Math.round(pd.r) });
+    for (let i = 0; i < 26; i++) {
+      const an = r() * Math.PI * 2;
+      const d = pd.r * (0.92 + r() * 0.2);
+      place("reeds", pd.s + Math.cos(an) * d, pd.l + Math.sin(an) * d, { rad: 0.5, water: true, free: true, gap: 3 });
+    }
+    for (let i = 0; i < 3; i++) place("willow", pd.s + (r() - 0.5) * pd.r * 2.6, pd.l + Math.sign(pd.l) * (pd.r + 4 + r() * 3), {});
+    reserve(pd.s, pd.l, pd.r * 1.15);
+  }
 
   // ---- dzialki: 4 dzialki po kazdej stronie, kazda ~26 m wzdluz drogi
   if (s0 < PLOTS_END + 30) {
@@ -312,17 +329,8 @@ export function planChunk(track: Track, index: number, opts: PlanOptions): Item[
   furniture("mailbox", 0.5 * sv, 3.2, { side: -1 });
   furniture("mailbox", 0.5 * sv, 3.2, { side: 1 });
   for (let i = 0; i < 5; i++) furniture("billboard", i === 0 ? 0.35 : 0, 8, { n: 10 + Math.floor(r() * 5) });
-  // krowy na lace (grupki po 2-4)
-  if (r() < 0.45) {
-    const side = r() < 0.5 ? -1 : 1;
-    const cs = s0 + 20 + r() * 150;
-    for (let i = 0; i < 2 + Math.floor(r() * 3); i++) {
-      const s = cs + (r() - 0.5) * 18;
-      const l = sideL(side, s, 14 + r() * 16);
-      const t = fieldTile(track, s, l);
-      if (t === TILE.GRASS || t === TILE.MEADOW || t === TILE.GRASS2 || t === TILE.TUFTS) place("cow", s, l, { gap: 3 });
-    }
-  }
+  countryside(track, s0, r, place, dens);
+
   // slupki kilometrowe po prawej co 50 m (1 km gry)
   for (let s = Math.ceil(s0 / 50) * 50 + 25; s < s1; s += 50) {
     if (urbanWeight(track, s) > 0.02) continue;
@@ -408,4 +416,68 @@ export function planChunk(track: Track, index: number, opts: PlanOptions): Item[
     }
   }
   return items;
+}
+
+// ---------------------------------------------------------------- zycie na wsi
+
+type Place = (k: Kind, s: number, l: number, o?: { gap?: number; rad?: number; n?: number; water?: boolean; free?: boolean }) => boolean;
+
+/**
+ * Pola miedzy miejscowosciami nie moga byc puste: w kazdym kawalku pastwisko ze zwierzetami,
+ * po drugiej stronie baloty na scierni / sad / pasieka, a czasem bocian, kapliczka, znak
+ * i dalsze gospodarstwo w tle. Wszystko poza pasem tuz przy drodze (tam zostaje luz dla jazdy).
+ */
+function countryside(track: Track, s0: number, r: () => number, place: Place, dens: number) {
+  if (s0 < 0 || s0 > track.length - 60) return;
+  const ok = (s: number) => s > PLOTS_END + 25 && urbanWeight(track, s) < 0.02;
+  const at = (side: number, s: number, off: number) => side * (track.halfWidthAt(s) + off);
+  const first = r() < 0.5 ? -1 : 1;
+
+  // pastwisko: plot z zerdzi od strony drogi i stado (krowy, owce albo konie)
+  const ps = s0 + 30 + r() * 110;
+  const kind: Kind = (["cow", "sheep", "horse", "cow", "sheep"] as const)[Math.floor(r() * 5)];
+  if (ok(ps) && ok(ps + 40)) {
+    for (let i = 0; i < 9; i++) place("railfence", ps - 14 + i * 4.5, at(first, ps - 14 + i * 4.5, 6.5), { rad: 0.3, gap: 2, free: true, n: 4 });
+    const count = Math.round((kind === "sheep" ? 7 : kind === "cow" ? 5 : 3) * Math.max(0.6, Math.min(1, dens + 0.2)));
+    for (let i = 0; i < count * 2; i++) place(kind, ps - 12 + r() * 36, at(first, ps, 9 + r() * 13), { gap: 3 });
+  }
+
+  // druga strona: baloty w rzedach, sad albo pasieka ze stosem drewna
+  const fs = s0 + 20 + r() * 120;
+  const what = r();
+  if (ok(fs) && ok(fs + 40)) {
+    if (what < 0.45) {
+      for (let i = 0; i < 12; i++) place("bale", fs + (i % 6) * 8 + r() * 4, at(-first, fs, 9 + Math.floor(i / 6) * 9 + r() * 4), { gap: 3 });
+      place("haystack", fs + 52, at(-first, fs, 14), {});
+    } else if (what < 0.75) {
+      for (let i = 0; i < 18; i++) place("fruittree", fs + (i % 6) * 6, at(-first, fs, 9 + Math.floor(i / 6) * 5.5), { gap: 3 });
+      place("railfence", fs + 15, at(-first, fs, 6), { rad: 0.3, gap: 2, free: true, n: 4 });
+      for (let i = 0; i < 5; i++) place("beehive", fs + 38 + i * 1.6, at(-first, fs, 8), { gap: 2 });
+    } else {
+      place("woodpile", fs, at(-first, fs, 6), { gap: 2 });
+      for (let i = 0; i < 6; i++) place("haystack", fs + 6 + r() * 30, at(-first, fs, 10 + r() * 16), {});
+    }
+  }
+
+  // bocian na slupie, kapliczka i znak przy drodze
+  const single = (k: Kind, p: number, off: number, n = 0) => {
+    if (r() > p) return;
+    const s = s0 + 15 + r() * 170;
+    if (ok(s)) place(k, s, at(r() < 0.5 ? -1 : 1, s, off), { gap: 1.5, n });
+  };
+  single("stork", 0.45, 7);
+  single("shrine", 0.3, 5);
+  single("trafficsign", 0.5, 1.8, r() < 0.5 ? 0 : 1);
+  single("woodpile", 0.35, 8);
+  single("tractor", 0.3, 24);
+
+  // dalsze gospodarstwa w tle (dach i stodola widoczne ponad polami)
+  if (r() < 0.6) {
+    const s = s0 + 30 + r() * 130;
+    const side = r() < 0.5 ? -1 : 1;
+    if (ok(s) && place("house", s, at(side, s, 36 + r() * 8), { n: 1 })) {
+      place("barn", s + 14, at(side, s, 42 + r() * 6), {});
+      place("haystack", s - 10, at(side, s, 34), {});
+    }
+  }
 }

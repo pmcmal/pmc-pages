@@ -9,6 +9,8 @@ export const MODEL_BASE = "/erower/models/";
 
 /** Pliki przyrody i terenu (drzewa, krzaki, trawa, kwiaty, kamienie, uprawy). Sciezki wzgledem MODEL_BASE. */
 export const NATURE_MODELS: string[] = ["nature/nature.glb"];
+/** Zwierzeta gospodarskie (critters.ts). */
+export const FARM_MODELS: string[] = ["farm/farm.glb"];
 /** Pliki postaci (rowerzysta, pies). Sciezki wzgledem MODEL_BASE. */
 export const CHARACTER_MODELS: string[] = ["characters/rider.glb", "characters/dog.glb"];
 
@@ -48,7 +50,7 @@ export function getModel(path: string): GLTF | undefined {
 
 /** Wszystko, czego potrzebuje jazda. onProgress dostaje 0..1. */
 export async function preloadRideAssets(onProgress?: (k: number) => void): Promise<void> {
-  const all = [...NATURE_MODELS, ...CHARACTER_MODELS];
+  const all = [...NATURE_MODELS, ...FARM_MODELS, ...CHARACTER_MODELS];
   if (all.length === 0) {
     onProgress?.(1);
     return;

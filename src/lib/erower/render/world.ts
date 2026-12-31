@@ -10,11 +10,12 @@ import * as THREE from "three";
 import { toGameKm } from "../scale";
 import { rng, type Track } from "../track";
 import { MeshBuilder } from "./builder";
+import { Butterflies, FarmLayer, farmReady, type Animal } from "./critters";
 import { createGroundMaterial, GROUND } from "./ground";
-import { CHUNK, fieldTile, planChunk } from "./layout";
+import { CHUNK, fieldTile, planChunk, type Item } from "./layout";
 import { NatureLayer, natureReady, type Plant } from "./nature";
 import { QUALITY, type QualityLevel } from "./quality";
-import { PLOTS_END, PLOTS_GATE_S, WATER_BODIES, groundHeight, rightVector, urbanWeight, waterLevel, worldPos, type WaterBody } from "./placement";
+import { PLOTS_END, PLOTS_GATE_S, WATER_BODIES, groundHeight, pondInCell, pondLevel, rightVector, urbanWeight, waterLevel, worldPos, type WaterBody } from "./placement";
 import { buildTufts, scatterNature } from "./vegetation";
 import { buildWaterGeometry, createWaterMaterial } from "./water";
 import { emitItem, type EmitCtx, type SignReq } from "./props";
@@ -34,6 +35,8 @@ export interface WorldOptions {
   /** Nazwy miejsc do tablic: klucze = id punktow kontrolnych + "plots" + "village". */
   placeNames: Record<string, string>;
   quality: QualityLevel;
+  /** Kolor nieba odbijany w wodzie (pora dnia). */
+  waterSky?: number;
 }
 
 interface Chunk {
@@ -63,6 +66,14 @@ const KIND_OF_TILE: Record<number, number> = {
   [TILE.RAPE]: GROUND.RAPE, [TILE.POTATO]: GROUND.POTATO, [TILE.SOIL]: GROUND.SOIL, [TILE.SAND]: GROUND.SAND,
 };
 
+/** Miekkie przyciemnienie ziemi u podstawy obiektow [promien w metrach] (udawane AO, bez draw calli). */
+const AO_ITEM: Partial<Record<Item["k"], number>> = {
+  house: 7, barn: 8.5, block: 9, shop: 8, church: 10, warehouse: 10, sklep: 8, haystack: 3.2, bale: 2.2, tractor: 3, shrine: 2.2, busstop: 3, gazebo: 3.5, tunnel: 3.5, well: 2, woodpile: 2.2,
+};
+const AO_PLANT: Record<string, number> = { oak: 3.8, birch: 2.8, spruce: 3, pine: 3, willow: 4.2, fruit: 2.8, bush: 1.8 };
+
+type Occluder = [x: number, z: number, r: number];
+
 /** Wartosc aSway oznaczajaca wode (przewijane uv zamiast kolysania). */
 const WATER_FLAG = 100;
 
@@ -84,6 +95,8 @@ export class World {
   private readonly atlasMat: THREE.MeshLambertMaterial;
   private readonly ground: ReturnType<typeof createGroundMaterial>;
   private readonly nature: NatureLayer;
+  private readonly farm: FarmLayer;
+  private readonly butterflies: Butterflies;
   private readonly smokeMat: THREE.MeshLambertMaterial;
   /** Material cieni: te same kafelki/alfa i kolysanie co atlas, inaczej cien trawy bylby pelnym kwadratem. */
   private readonly depthMat: THREE.MeshDepthMaterial;
@@ -110,7 +123,13 @@ export class World {
     this.nature = new NatureLayer({ uTime: this.time, uWindVec: this.windVec, uWindAmp: this.windAmp, uWet: this.wet });
     this.nature.setQuality(opts.quality);
     this.group.add(this.nature.group);
+    this.farm = new FarmLayer(this.time);
+    this.group.add(this.farm.group);
+    this.butterflies = new Butterflies(rng((opts.track.seed * 17 + 3) >>> 0));
+    this.butterflies.mesh.visible = opts.quality !== "low";
+    this.group.add(this.butterflies.mesh);
     this.waterMat = createWaterMaterial(this.time);
+    if (opts.waterSky !== undefined) (this.waterMat.uniforms.uSky.value as THREE.Color).set(opts.waterSky);
     this.depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: this.atlas, alphaTest: 0.5 });
     this.depthMat.onBeforeCompile = (shader, renderer) => this.atlasMat.onBeforeCompile(shader, renderer);
     this.depthMat.customProgramCacheKey = () => "smooth-atlas-depth";
@@ -213,6 +232,7 @@ export class World {
     if (q === this.quality) return;
     this.quality = q;
     this.nature.setQuality(q);
+    this.butterflies.mesh.visible = q !== "low";
     this.rebuild();
   }
 
@@ -239,6 +259,7 @@ export class World {
     for (const i of immediate ? missing : missing.slice(0, 1)) this.addChunk(i);
     const p = this.track.pointAt(Math.max(0, s));
     this.nature.update(p.x, p.z, p.heading);
+    this.farm.update(this.shadows);
   }
 
   /** Pogoda: wiatr jako wektor swiata XZ [m/s] (wzmacnia kolysanie roslin) i mokro 0..1. */
@@ -276,6 +297,19 @@ export class World {
     for (const c of this.chunks.values()) for (const b of c.blades) b.rotation.z = time * 0.9;
     this.animateBirds(time, dt);
     this.animateSmoke(time);
+    if (this.butterflies.mesh.visible) this.animateButterflies(time);
+  }
+
+  private animateButterflies(time: number) {
+    const t = this.track;
+    const p = t.pointAt(Math.max(0, this.lastS));
+    this.butterflies.update(time, p.x, p.z, (ahead) => {
+      const s = this.lastS + ahead;
+      if (urbanWeight(t, s) > 0.1) return null;
+      const l = (this.mrand() < 0.5 ? -1 : 1) * (t.halfWidthAt(s) + 1 + this.mrand() * 4);
+      const w = worldPos(t, s, l);
+      return new THREE.Vector3(w.x, groundHeight(t, s, l), w.z);
+    });
   }
 
   private animateBirds(time: number, dt: number) {
@@ -337,6 +371,8 @@ export class World {
     this.atlas.dispose();
     this.ground.dispose();
     this.nature.dispose();
+    this.farm.dispose();
+    this.butterflies.dispose();
     for (const t of this.signTextures.values()) t.dispose();
     for (const m of this.signMaterials.values()) m.dispose();
     for (const m of [this.atlasMat, this.depthMat, this.waterMat, this.smokeMat, this.wireMat]) m.dispose();
@@ -348,6 +384,7 @@ export class World {
   private removeChunk(c: Chunk) {
     this.group.remove(c.group);
     this.nature.removeChunk(c.index);
+    this.farm.removeChunk(c.index);
     for (const d of c.disposables) d.dispose();
     this.chunks.delete(c.index);
   }
@@ -370,10 +407,6 @@ export class World {
     const s0 = index * CHUNK;
     const s1 = Math.min(s0 + CHUNK, this.track.length);
 
-    const terrain = this.buildTerrain(s0, s1);
-    terrain.receiveShadow = this.shadows;
-    chunk.group.add(terrain);
-    chunk.disposables.push(terrain.geometry);
     this.buildWater(chunk, s0, s1);
 
     // rekwizyty: jedna siatka z wszystkim, co stoi (plan z layout.ts)
@@ -386,6 +419,8 @@ export class World {
     // z wczytanymi modelami drzewa i rosliny trafiaja na liste (instancing), a nie do siatki kawalka
     const plants: Plant[] | undefined = natureReady() ? [] : undefined;
     ctx.plants = plants;
+    const animals: Animal[] | undefined = farmReady() ? [] : undefined;
+    ctx.animals = animals;
     const items = planChunk(this.track, index, { density: QUALITY[this.quality].trees });
     for (const it of items) emitItem(ctx, it);
     this.buildGate(ctx, s0, s1);
@@ -404,6 +439,13 @@ export class World {
       for (const p of scatterNature(this.track, index, s0, s1, items, QUALITY[this.quality].tufts)) plants.push(p);
       this.nature.setChunk(index, plants);
     }
+    if (animals) this.farm.setChunk(index, animals);
+    this.buildPonds(chunk, items);
+    // teren na koncu: pod drzewami i budynkami dostaje przyciemnienie (udawane AO)
+    const terrain = this.buildTerrain(s0, s1, this.occluders(items, plants));
+    terrain.receiveShadow = this.shadows;
+    chunk.group.add(terrain);
+    chunk.disposables.push(terrain.geometry);
     // trawa i kwiaty przy drodze (osobna siatka: nie rzuca cieni, ma wlasne zasiegi gestosci)
     const tufts = buildTufts(this.track, index, s0, s1, QUALITY[this.quality].tufts * (plants ? 0.6 : 1));
     if (tufts) {
@@ -420,9 +462,55 @@ export class World {
     this.group.add(chunk.group);
   }
 
+  private occluders(items: readonly Item[], plants: readonly Plant[] | undefined): Occluder[] {
+    const out: Occluder[] = [];
+    for (const it of items) {
+      const r = AO_ITEM[it.k];
+      if (!r) continue;
+      const p = worldPos(this.track, it.s, it.l);
+      out.push([p.x, p.z, r]);
+    }
+    for (const p of plants ?? []) {
+      const r = AO_PLANT[p.m.split("_")[0]];
+      if (r) out.push([p.x, p.z, r * p.s]);
+    }
+    return out;
+  }
+
+  /** Lustro stawu: krag z glebokoscia 1 m w srodku i 0 przy brzegu (pianka jak na jeziorze). */
+  private buildPonds(chunk: Chunk, items: readonly Item[]) {
+    for (const it of items) {
+      if (it.k !== "pond") continue;
+      const pd = pondInCell(this.track, Math.floor(it.s / 290));
+      if (!pd) continue;
+      const y = pondLevel(this.track, pd);
+      const pos: number[] = [];
+      const dep: number[] = [];
+      const SEG = 20;
+      const at = (i: number, k: number) => {
+        const a = (i / SEG) * Math.PI * 2;
+        const p = worldPos(this.track, pd.s + Math.cos(a) * pd.r * k, pd.l + Math.sin(a) * pd.r * k);
+        pos.push(p.x, y, p.z);
+        dep.push(k >= 1 ? 0.02 : k === 0 ? 1.8 : 0.9);
+      };
+      for (let i = 0; i < SEG; i++) {
+        for (const [k0, k1] of [[0, 0.65], [0.65, 1]]) {
+          at(i, k0); at(i, k1); at(i + 1, k0);
+          at(i + 1, k0); at(i, k1); at(i + 1, k1);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("aDepth", new THREE.Float32BufferAttribute(dep, 1));
+      const mesh = new THREE.Mesh(g, this.waterMat);
+      chunk.group.add(mesh);
+      chunk.disposables.push(g);
+    }
+  }
+
   // ---------------------------------------------------------------- teren + droga
 
-  private buildTerrain(s0: number, s1: number): THREE.Mesh {
+  private buildTerrain(s0: number, s1: number, occ: readonly Occluder[]): THREE.Mesh {
     const t = this.track;
     const rows = Math.round((s1 - s0) / ROW) + 1;
     const OUT = 13; // kolumny zewnetrzne po kazdej stronie: |l| = 12..60 co 4 m
@@ -449,6 +537,18 @@ export class World {
         py[k] = groundHeight(t, s, lat[j]);
         pz[k] = p.z;
         pl[k] = lat[j];
+      }
+    }
+    // przyciemnienie wezlow przy obiektach
+    const shade = new Float32Array(rows * COLS).fill(1);
+    for (const [ox, oz, r] of occ) {
+      const far = r * 1.3;
+      for (let k = 0; k < rows * COLS; k++) {
+        const dx = px[k] - ox;
+        const dz = pz[k] - oz;
+        if (dx > far || dx < -far || dz > far || dz < -far) continue;
+        const v = 1 - 0.42 * (1 - THREE.MathUtils.smoothstep(Math.hypot(dx, dz), r * 0.3, far));
+        if (v < shade[k]) shade[k] = v;
       }
     }
     const quads = (rows - 1) * (COLS - 1);
@@ -531,9 +631,11 @@ export class World {
           nrm[o * 3] = nodeN[k * 3];
           nrm[o * 3 + 1] = nodeN[k * 3 + 1];
           nrm[o * 3 + 2] = nodeN[k * 3 + 2];
-          col[o * 3] = tr;
-          col[o * 3 + 1] = tg;
-          col[o * 3 + 2] = tb;
+          // cien przy podstawie jest chlodny (mniej czerwieni niz blekitu)
+          const sh = shade[k];
+          col[o * 3] = tr * sh * sh;
+          col[o * 3 + 1] = tg * (sh * 0.6 + sh * sh * 0.4);
+          col[o * 3 + 2] = tb * sh;
           ground[o * 4] = pl[k];
           ground[o * 4 + 1] = s0 + row * ROW;
           ground[o * 4 + 2] = kind;
