@@ -495,8 +495,9 @@ export class World {
       };
       for (let i = 0; i < SEG; i++) {
         for (const [k0, k1] of [[0, 0.65], [0.65, 1]]) {
-          at(i, k0); at(i, k1); at(i + 1, k0);
-          at(i + 1, k0); at(i, k1); at(i + 1, k1);
+          // kolejnosc wierzcholkow: normalna w gore (jak siatka wody jeziora), inaczej tafla jest niewidoczna
+          at(i, k0); at(i + 1, k0); at(i, k1);
+          at(i + 1, k0); at(i + 1, k1); at(i, k1);
         }
       }
       const g = new THREE.BufferGeometry();
