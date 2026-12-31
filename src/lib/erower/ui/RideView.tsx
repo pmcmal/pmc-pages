@@ -2,7 +2,8 @@
 // requestAnimationFrame ze stalym krokiem symulacji (1/60 s, max 5 krokow na
 // klatke), a HUD pisze prosto do elementow DOM przez refy (bez re-renderu Reacta
 // 60 razy na sekunde). React odswieza sie tylko przy zdarzeniach: pauza,
-// komunikat, zmiana jakosci.
+// komunikat, zmiana jakosci. Komunikaty to male toasty przy gornej krawedzi: nie moga
+// zaslaniac drogi ani rowerzysty (uwaga wlasciciela z testu na telefonie).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUp, BatteryFull, CloudRain, Coins, FastForward, Flag, Minus, Package, Pause, Plus, Volume2, VolumeX, Wind, Zap } from "lucide-react";
@@ -17,6 +18,7 @@ import { createRide, getPickupProgress, stepRide, summarize } from "../sim/ride"
 import { CARRY_LIMIT, DELIVERY_VALUE } from "../track-pickups";
 import type { Track } from "../track";
 import { loadTimeScale, nextTimeScale, storeTimeScale, type TimeScale } from "../time-scale";
+import { STOPPED_SPEED, createPacer, steerForTempo, updatePacer } from "../pacing";
 import type { BikeBuild, BikeStats, RideContext, RideState, RideSummary } from "../types";
 import { RideLoading } from "./RideLoading";
 
@@ -46,7 +48,12 @@ const detectTouch = () =>
 interface Message {
   id: number;
   text: string;
+  /** Wazny (punkt kontrolny, bateria): troche wiekszy, dluzej i nie wypychany przez drobne. */
+  important: boolean;
 }
+
+/** Naraz widac najwyzej tyle toastow. */
+const MAX_TOASTS = 2;
 
 /** Elementy HUD zapisywane przez refy (patrz updateHud). */
 interface HudEls {
@@ -61,6 +68,8 @@ interface HudEls {
   next?: HTMLElement | null;
   nextBar?: HTMLElement | null;
   dots?: HTMLElement | null;
+  tempoBtn?: HTMLElement | null;
+  tempo?: HTMLElement | null;
   cond?: HTMLElement | null;
   windBox?: HTMLElement | null;
   windArrow?: HTMLElement | null;
@@ -122,14 +131,22 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track]);
 
-  const pushMessage = useCallback((text: string) => {
+  const pushMessage = useCallback((text: string, important = false) => {
     const now = performance.now();
     if (lastMsg.current.text === text && now - lastMsg.current.at < 1200) return;
     lastMsg.current = { text, at: now };
     const id = ++msgId.current;
-    setMessages((m) => [...m.slice(-2), { id, text }]);
+    setMessages((m) => {
+      const next = [...m, { id, text, important }];
+      // za duzo: najpierw znika najstarszy drobny komunikat, dopiero potem wazny
+      while (next.length > MAX_TOASTS) {
+        const i = next.findIndex((x) => !x.important);
+        next.splice(i >= 0 && i < next.length - 1 ? i : 0, 1);
+      }
+      return next;
+    });
     msgTimers.current.push(
-      setTimeout(() => setMessages((m) => m.filter((x) => x.id !== id)), 2800),
+      setTimeout(() => setMessages((m) => m.filter((x) => x.id !== id)), important ? 2800 : 1800),
     );
   }, []);
 
@@ -206,7 +223,7 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
     const ro = new ResizeObserver(resize);
     ro.observe(host);
 
-    // F: przyspieszenie jazdy (x1/x2/x10), tak jak przycisk w rogu
+    // F: tempo jazdy (Auto/x1/x2/x10), tak jak przycisk w rogu
     const onKey = (e: KeyboardEvent) => {
       if (e.code === "KeyF" && !e.repeat && !pausedRef.current) cycleTimeScale();
     };
@@ -237,6 +254,8 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
     let acc = 0;
     let lastHud = 0;
     let done = false;
+    const pacer = createPacer();
+    let tempo = 1; // tempo z ostatniej klatki (HUD i kamera)
     let input = controller.read();
     const simInput = { ...input };
 
@@ -258,9 +277,9 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
         scene?.impulse(0.5);
         pushMessage(tt("erower.ride.msg.bump"));
       } else if (ev === "puddle") pushMessage(tt("erower.ride.msg.puddle"));
-      else if (ev === "battery:20") pushMessage(tt("erower.ride.msg.battery20"));
-      else if (ev === "battery:5") pushMessage(tt("erower.ride.msg.battery5"));
-      else if (ev === "battery:empty") pushMessage(tt("erower.ride.msg.batteryEmpty"));
+      else if (ev === "battery:20") pushMessage(tt("erower.ride.msg.battery20"), true);
+      else if (ev === "battery:5") pushMessage(tt("erower.ride.msg.battery5"), true);
+      else if (ev === "battery:empty") pushMessage(tt("erower.ride.msg.batteryEmpty"), true);
       else if (ev === "tired") pushMessage(tt("erower.ride.msg.tired"));
       else if (ev === "wind:head") pushMessage(tt("erower.ride.msg.windHead"));
       else if (ev === "wind:tail") pushMessage(tt("erower.ride.msg.windTail"));
@@ -284,7 +303,7 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
       else if (ev.startsWith("checkpoint:")) {
         const id = ev.slice("checkpoint:".length);
         const cp = tr.checkpoints.find((c) => c.id === id);
-        pushMessage(tt("erower.ride.msg.checkpoint", { name: placeNames[id] ?? id, km: cp ? Math.round(toGameKm(cp.s)) : "" }));
+        pushMessage(tt("erower.ride.msg.checkpoint", { name: placeNames[id] ?? id, km: cp ? Math.round(toGameKm(cp.s)) : "" }), true);
       }
     };
 
@@ -328,6 +347,10 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
           h.nextBar.style.width = `${Math.max(0, Math.min(1, p)) * 100}%`;
         }
       }
+      // tempo: w Auto pokazujemy aktualny mnoznik, gdy jazda faktycznie przyspiesza
+      const auto = timeScaleRef.current === "auto";
+      if (auto && h.tempo) h.tempo.textContent = tempo >= 1.5 ? `Auto ×${Math.round(tempo)}` : "Auto";
+      if (h.tempoBtn) h.tempoBtn.dataset.fast = String(tempo >= 1.5);
       const pk = getPickupProgress(state);
       if (pk) {
         if (h.money) h.money.textContent = String(pk.bonusMoney);
@@ -344,15 +367,22 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
 
       // Przyspieszenie: wiecej krokow tym samym STEP, wiec fizyka i wynik sa jak w x1.
       // Gdy rower prawie stoi (start, postoj), dziala x1: ruszanie i zatrzymanie w x10 byly nieczytelne.
-      const scale = state.speed < 1.5 ? 1 : timeScaleRef.current;
+      // Wejscie czytamy raz na klatke (w tym czasie i tak sie nie zmienia, a odczyt pada kosztuje).
+      input = controller.read();
+      const mode = timeScaleRef.current;
+      let scale: number;
+      if (mode === "auto") scale = updatePacer(pacer, state, input, ctx, frameDt);
+      else {
+        scale = state.speed < STOPPED_SPEED ? 1 : mode;
+        pacer.scale = 1;
+      }
+      tempo = scale;
       acc += frameDt * scale;
-      const maxSteps = MAX_STEPS * scale;
+      const maxSteps = Math.ceil(MAX_STEPS * scale);
       let steps = 0;
       while (acc >= STEP && steps < maxSteps) {
-        input = controller.read();
-        // Skret na krok dzielimy przez przyspieszenie: rower przesuwa sie w bok tak samo
-        // szybko (w realnym czasie) jak w x1, inaczej w x10 suwak byl 10x za czuly.
-        simInput.steer = input.steer / scale;
+        // skret tlumiony przy przyspieszeniu (pacing.ts), inaczej suwak jest za czuly
+        simInput.steer = steerForTempo(input.steer, scale);
         simInput.pedal = input.pedal;
         simInput.brake = input.brake;
         simInput.assist = input.assist;
@@ -364,6 +394,7 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
       }
       if (steps === maxSteps) acc = 0; // po dlugiej przerwie nie nadganiamy
 
+      scene.timeScale = scale;
       scene.frame(state, input, frameDt);
       audio.update(state, st.maxWheelPower);
       if (now - lastHud > HUD_INTERVAL) {
@@ -519,6 +550,7 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
     );
   }
 
+  const tempoLabel = timeScale === "auto" ? t("erower.ride.hud.timeAuto") : t("erower.ride.hud.timeScale", { x: timeScale });
   const setRef = (key: keyof HudEls) => (el: HTMLElement | null) => {
     hud.current[key] = el;
   };
@@ -581,7 +613,7 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
               </span>
             </div>
           </div>
-          <div className={`${card} w-[min(16rem,44vw)] px-3 py-1`}>
+          <div className={`${card} w-[min(16rem,36vw)] px-3 py-1`}>
             <div className="flex items-center gap-1.5 text-xs font-semibold">
               <Flag className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden />
               <span className="sr-only">{t("erower.ride.hud.next")}: </span>
@@ -613,13 +645,16 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
 
         <div className="pointer-events-auto flex flex-col-reverse items-end justify-end gap-2 min-[560px]:flex-row min-[560px]:items-start">
           <button
+            ref={setRef("tempoBtn")}
             type="button"
             onClick={cycleTimeScale}
-            aria-label={t("erower.ride.hud.timeScale", { x: timeScale })}
-            title={`${t("erower.ride.hud.timeScale", { x: timeScale })} (F)`}
-            className={`${roundBtn} w-auto gap-1 px-3 text-sm font-black tabular-nums ${timeScale > 1 ? "bg-amber-400/90 text-black hover:bg-amber-300" : ""}`}
+            aria-label={tempoLabel}
+            title={`${tempoLabel} (F)`}
+            className={`${roundBtn} w-auto min-w-11 gap-1 whitespace-nowrap px-2 text-xs font-black min-[560px]:px-3 min-[560px]:text-sm tabular-nums [text-shadow:none] data-[fast=true]:bg-amber-400/90 data-[fast=true]:text-black`}
           >
-            <FastForward className="h-4 w-4" aria-hidden />×{timeScale}
+            {/* na waskim telefonie sam napis: z ikona "Auto ×40" wypychalo przyciski za ekran */}
+            <FastForward className="hidden h-4 w-4 shrink-0 min-[560px]:block" aria-hidden />
+            <span ref={setRef("tempo")}>{timeScale === "auto" ? "Auto" : `×${timeScale}`}</span>
           </button>
           <button
             type="button"
@@ -676,20 +711,29 @@ export const RideView = ({ build, stats, track, rideSeed, onFinish, onQuit }: Ri
         )}
       </div>
 
-      {/* Komunikaty zdarzen */}
-      <div aria-live="polite" className="pointer-events-none absolute inset-x-0 top-[30%] flex flex-col items-center gap-1">
+      {/* Toasty zdarzen: pod gornym rzedem HUD. Na niskim ekranie w poziomie w prawym gornym rogu
+          (pod przyciskami), bo pod kartami srodka zaslanialyby juz droge. */}
+      <div
+        aria-live="polite"
+        data-testid="ride-toasts"
+        className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+10.75rem)] flex flex-col items-center gap-1 px-2 [@media(orientation:landscape)_and_(max-height:560px)]:left-auto [@media(orientation:landscape)_and_(max-height:560px)]:right-[env(safe-area-inset-right)] [@media(orientation:landscape)_and_(max-height:560px)]:top-[calc(env(safe-area-inset-top)+3.75rem)] [@media(orientation:landscape)_and_(max-height:560px)]:max-w-[min(17rem,32vw)] [@media(orientation:landscape)_and_(max-height:560px)]:items-end"
+      >
+        {touch && portrait && rotateHint && (
+          <div className="max-w-full rounded-full bg-amber-300/95 px-3 py-1 text-center text-xs font-semibold text-black shadow">
+            {t("erower.ride.rotate")}
+          </div>
+        )}
         {messages.map((m) => (
-          <div key={m.id} className="rounded-2xl bg-black/50 px-4 py-1.5 text-lg font-black text-amber-200 shadow-lg backdrop-blur-md [text-shadow:0_1px_2px_#000] sm:text-2xl">
+          <div
+            key={m.id}
+            className={`max-w-full rounded-2xl text-center shadow backdrop-blur-md ${
+              m.important ? "bg-amber-400/95 px-3.5 py-1.5 text-sm font-black text-black" : "bg-black/55 px-3 py-1 text-xs font-bold text-amber-100"
+            }`}
+          >
             {m.text}
           </div>
         ))}
       </div>
-
-      {touch && portrait && rotateHint && (
-        <div className="pointer-events-none absolute inset-x-0 top-[40%] mx-auto w-fit max-w-[85vw] rounded-2xl bg-amber-300/95 px-4 py-2 text-center text-sm font-semibold text-black shadow-lg">
-          {t("erower.ride.rotate")}
-        </div>
-      )}
 
       {touch && !paused && <TouchControls controllerRef={controllerRef} />}
 

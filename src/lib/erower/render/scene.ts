@@ -111,6 +111,9 @@ export class RideScene {
   private camPos = new THREE.Vector3();
   private camTarget = new THREE.Vector3();
   private shake = 0;
+  /** Tempo jazdy z RideView (pacing.ts): przy x40 kamera nie moze zostawac w tyle. */
+  timeScale = 1;
+  private readonly prevBike = new THREE.Vector3();
 
   constructor(opts: SceneOptions) {
     this.track = opts.track;
@@ -346,6 +349,16 @@ export class RideScene {
     const p = worldPos(track, state.s, state.lateral);
     const y = groundHeight(track, state.s, state.lateral);
     const speed = Math.max(0, state.speed);
+
+    // Przyspieszona jazda: przesuwamy kamere o "nadwyzke" ruchu roweru, wiec wygladzanie
+    // (liczone z realnego dt) widzi taki sam ruch jak w x1 i trzyma ten sam dystans.
+    const bikeNow = new THREE.Vector3(p.x, y, p.z);
+    if (!wasFirst && this.timeScale > 1) {
+      const extra = bikeNow.clone().sub(this.prevBike).multiplyScalar(1 - 1 / this.timeScale);
+      this.camPos.add(extra);
+      this.camTarget.add(extra);
+    }
+    this.prevBike.copy(bikeNow);
 
     // kat wzgledem drogi z tempa zmiany lateral (skret w prawo = mniejszy heading)
     const latDot = dt > 0 ? (state.lateral - this.prevLateral) / dt : 0;
