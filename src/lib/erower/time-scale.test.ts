@@ -13,17 +13,22 @@ describe("przyspieszenie jazdy", () => {
     vi.stubGlobal("localStorage", { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) });
   });
   afterEach(() => vi.unstubAllGlobals());
-  it("przelacza x1 -> x2 -> x10 -> x1", () => {
+  it("przelacza Auto -> x1 -> x2 -> x10 -> Auto", () => {
+    expect(nextTimeScale("auto")).toBe(1);
     expect(nextTimeScale(1)).toBe(2);
     expect(nextTimeScale(2)).toBe(10);
-    expect(nextTimeScale(10)).toBe(1);
+    expect(nextTimeScale(10)).toBe("auto");
   });
-  it("pamieta wybor, a smieci w storage daja x1", () => {
+  it("domyslnie Auto, pamieta wybor, stare wartosci i smieci daja Auto", () => {
+    expect(loadTimeScale()).toBe("auto");
+    storeTimeScale(1);
     expect(loadTimeScale()).toBe(1);
     storeTimeScale(10);
     expect(loadTimeScale()).toBe(10);
-    localStorage.setItem("pmc-erower-speed", "7");
-    expect(loadTimeScale()).toBe(1);
+    for (const old of ["1", "10", "7"]) {
+      localStorage.setItem("pmc-erower-speed", old);
+      expect(loadTimeScale()).toBe("auto");
+    }
   });
   it("ta sama liczba krokow fizyki = ten sam wynik, niezaleznie od tego, ile krokow na klatke", () => {
     const [frame, motor, battery, controller, tires] = ["goral", "hub250", "laptopowe", "ster22", "trekkingowe"].map((id, i) => makePart(id, i + 1));

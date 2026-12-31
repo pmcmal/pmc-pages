@@ -82,6 +82,17 @@ Jazda ma cel poza dystansem: monety do zebrania i paczki do rozwiezienia. Dane s
 - **Render** (`render/pickups.ts`): monety = jedna siatka instancyjna (złote wirujące dyski, „pop” po zebraniu), paczki = karton z taśmą (kolory wierzchołków, kołysanie), dostawa = świecący pierścień + dysk + słup światła (zielone z paczką, bursztynowe bez), skrzynka i zielona strzałka nad nią tylko gdy wozisz paczkę. Razem 7 draw calli, okno 15 m za graczem i 330 m przed.
 - **HUD**: karta pod baterią ze złotówkami z jazdy i licznikiem paczek (np. 2/3), komunikaty „Paczka 2/3!”, „+30 zł dostawa!”, „Bagażnik pełny”, dźwięki: blip monety, arpeggio przy odbiorze i dostawie. Ekran wyniku: „Monety: 23 (+46 zł)”, „Dostawy: 2 (+60 zł)”.
 
+## Tempo jazdy i komunikaty (pacing.ts, time-scale.ts, RideView.tsx)
+Każda jazda ma trwać najwyżej ok. 3 minuty realnego czasu, także pod koniec gry. Tryb **Auto** (domyślny): na pustych odcinkach symulacja robi do `MAX_TEMPO = 40` kroków na klatkę, a przed tym, co wymaga gracza, płynnie wraca do ×1. Przycisk w rogu i klawisz F: Auto → ×1 → ×2 → ×10. Stare zapisy `1/2/10` w `pmc-erower-speed` dają Auto (nowy format: `auto`, `x1`, `x2`, `x10`).
+- **Fizyka bez zmian**: `STEP` jest stały, zmienia się tylko liczba kroków na klatkę, więc wynik jazdy i ekonomia są identyczne (test porównuje podsumowania).
+- **Hamowanie przed celem**: dozwolone tempo = podłoga + 6 · odległość / prędkość, czyli maleje wykładniczo w czasie realnym, niezależnie od roweru. Wzrost tempa jest ograniczony (bez skoków).
+- **×1**: start, postój, hamulec, pies (w pogoni, do 2,5 s), traktor (podjazd i pierwsze 2 s za nim), paczka (jeśli jest miejsce w bagażniku), dostawa (jeśli wieziesz paczkę), punkt kontrolny, końcówka baterii.
+- **Zwolnienie częściowe**: monety, do których trzeba odbić (×14; te na wprost zbierają się same), trzymany skręt (×8), pies w tyle albo jazda za traktorem (×8), pobocze (×3).
+- **Bardzo długie jazdy**: po 100 s realnych kolejne spotkania idą stopniowo do ×3 zamiast ×1 (hamulec nadal daje ×1).
+- **Skręt**: dzielony przez tempo^0,75. Kamera w `scene.ts` dostaje `timeScale`, żeby nie zostawać w tyle.
+- **Czasy z testu** (`pacing.test.ts`, bot): start 6 km gry: 84 s → 16 s; środek ok. 60 km: 10 min → ok. 80 s; koniec ok. 170-190 km: 27-28 min → 165-175 s.
+- **Komunikaty**: małe toasty przy górnej krawędzi (maks. 2; 1,8 s, ważne 2,8 s: punkt kontrolny, bateria). Na niskim ekranie w poziomie w prawym górnym rogu pod przyciskami. Nic nie wyskakuje na środku ekranu.
+
 ## Części i ekonomia (sim/catalog.ts, sim/bike.ts, sim/economy.ts)
 Ceny w zł, rynek wtórny. Poziomy (`tier`) odblokowują się wyzwaniami.
 
