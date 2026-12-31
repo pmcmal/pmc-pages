@@ -7,6 +7,8 @@ import type { Track } from "../track";
 import type { BikeBuild, RideInput, RideState } from "../types";
 import { groundHeight, worldPos } from "./placement";
 import { createSky, type Sky } from "./sky";
+import { Backdrop } from "./backdrop";
+import { TOD, installGrading, isTimeOfDay, pickTimeOfDay, type TimeOfDay, type TodPreset } from "./tod";
 import { AUTO_WINDOW, QUALITY, chooseQuality, pixelRatioFor, type QualityLevel } from "./quality";
 import { createBikeModel, type BikeModel } from "./rider";
 import { SUN_DIR } from "./sun";
@@ -14,6 +16,7 @@ import { getPickupProgress } from "../sim/ride";
 import { Pickups } from "./pickups";
 import { World } from "./world";
 import { preloadRideAssets } from "./assets";
+import { farmReady } from "./critters";
 import { natureReady } from "./nature";
 import { EventsView, Weather } from "./events-view";
 
@@ -37,9 +40,6 @@ const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-// Cieple, jasne popoludnie: mgla ma barwe horyzontu nieba (sky.ts), wiec dal wtapia sie w niebo.
-const FOG_COLOR = 0xf6dcb8;
-const FOG_COLOR_C = new THREE.Color(FOG_COLOR);
 /** Kolor mgly i horyzontu w deszczu (szary, chlodny) oraz sila zasnucia nieba. */
 const RAIN_FOG = new THREE.Color(0x98a2ad);
 // Cienie slonca: ortograficzny frustum ~ +-SHADOW_HALF m wokol punktu tuz przed rowerem.
@@ -57,6 +57,17 @@ export interface SceneOptions {
   /** Start na stalym poziomie (testy/zrzuty) - bez autodoboru po FPS. */
   fixedQuality?: QualityLevel;
   onQualityChange?: (level: QualityLevel) => void;
+  /** Pora dnia; brak = losowana z chwili startu jazdy. */
+  timeOfDay?: TimeOfDay;
+}
+
+function chooseTime(opts: SceneOptions): TimeOfDay {
+  // ?tod=morning|noon|evening tylko w dev (zrzuty i porownania)
+  if (import.meta.env.DEV && typeof window !== "undefined") {
+    const q = new URLSearchParams(window.location.search).get("tod");
+    if (isTimeOfDay(q)) return q;
+  }
+  return opts.timeOfDay ?? pickTimeOfDay(Date.now() / 1000);
 }
 
 /**
@@ -82,7 +93,9 @@ export class RideScene {
   private readonly eventsView: EventsView;
   private readonly weather: Weather;
   private readonly hemi: THREE.HemisphereLight;
-  private readonly fogColor = new THREE.Color(FOG_COLOR);
+  private readonly fogColor = new THREE.Color();
+  private readonly tod: TodPreset;
+  private readonly backdrop: Backdrop;
   /** Wygladzone zachmurzenie/mokro (szybko rosnie, wolno schnie). */
   private wet = 0;
   private readonly sun: THREE.DirectionalLight;
@@ -121,33 +134,48 @@ export class RideScene {
     this.onQualityChange = opts.onQualityChange;
     this.level = opts.fixedQuality ?? "medium";
     this.autoDone = !!opts.fixedQuality;
+    const tod = TOD[chooseTime(opts)];
+    this.tod = tod;
+    this.fogColor.set(tod.fog);
+    SUN_DIR.set(...tod.sunDir).normalize();
+    const graded = installGrading(tod);
 
     this.renderer = new THREE.WebGLRenderer({ canvas: opts.canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
     // Neutralne mapowanie tonow (Khronos PBR Neutral): nie wyszarza nasyconych kolorow jak ACES, a jasne partie nie przepalaja sie.
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 0.95;
+    // (nasycenie i barwy cieni dodaje tod.ts przez CustomToneMapping)
+    this.renderer.toneMapping = graded ? THREE.CustomToneMapping : THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = tod.exposure;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.setClearColor(FOG_COLOR, 1);
+    this.renderer.setClearColor(this.fogColor, 1);
     // diagnostyka tylko w dev: liczba draw calli/trojkatow ostatniej klatki (zrzuty, pomiary)
     if (import.meta.env.DEV) (window as unknown as { __erInfo?: unknown }).__erInfo = this.renderer.info;
 
-    this.world = new World({ track: opts.track, placeNames: opts.placeNames, quality: this.level });
+    this.world = new World({ track: opts.track, placeNames: opts.placeNames, quality: this.level, waterSky: tod.skyMid });
     this.scene.add(this.world.group);
+    this.backdrop = new Backdrop(opts.track, this.level, tod.haze);
+    this.scene.add(this.backdrop.group);
     this.pickups = new Pickups(opts.track);
     this.scene.add(this.pickups.group);
 
     // Hemisphere: niebo z gory, cieplo odbite od ziemi z dolu - wypelnia cienie kolorem zamiast czerni.
-    this.hemi = new THREE.HemisphereLight(0xbfdcff, 0xb9a066, 1.5);
+    this.hemi = new THREE.HemisphereLight(tod.hemiSky, tod.hemiGround, tod.hemiIntensity);
     this.scene.add(this.hemi);
     // Cieple slonce. Na medium/high rzuca prawdziwe, miekkie cienie (mapa podaza za rowerem, patrz
     // updateShadow); na low zostaje tylko plama pod rowerem, a bryly cieniuje sam Lambert.
-    const sun = new THREE.DirectionalLight(0xffe2b0, 2.3);
+    const sun = new THREE.DirectionalLight(tod.sunColor, tod.sunIntensity);
     sun.position.copy(SUN_DIR).multiplyScalar(100);
     this.sun = sun;
     this.scene.add(sun);
     this.scene.add(sun.target);
 
-    this.sky = createSky(SUN_DIR, new THREE.Color(FOG_COLOR));
+    this.sky = createSky(SUN_DIR, this.fogColor, {
+      mid: tod.skyMid,
+      zenith: tod.skyZenith,
+      glow: tod.glow,
+      cloudLight: tod.cloudLight,
+      cloudShade: tod.cloudShade,
+      rays: this.level === "low" ? 0 : tod.rays,
+    });
     this.scene.add(this.sky.mesh);
 
     this.bike = createBikeModel(opts.build);
@@ -168,7 +196,7 @@ export class RideScene {
 
     // Gdy modeli nie ma jeszcze w pamieci (brak ekranu ladowania): wczytaj je i przebuduj swiat.
     // Do tego czasu (albo przy bledzie sieci) widac ksztalty proceduralne.
-    if (!natureReady()) {
+    if (!natureReady() || !farmReady()) {
       preloadRideAssets()
         .then(() => {
           if (this.disposed) return;
@@ -188,6 +216,7 @@ export class RideScene {
     if (level === this.level) return;
     this.level = level;
     this.world.setQuality(level);
+    this.backdrop.setQuality(level);
     this.applyQuality();
     this.drawn = false; // swiat jest teraz pusty, narysuje go dopiero frame()
     this.resize(this.cssW, this.cssH);
@@ -196,7 +225,7 @@ export class RideScene {
 
   private applyQuality() {
     const q = QUALITY[this.level];
-    this.scene.fog = new THREE.Fog(this.fogColor.clone(), q.range * 0.3, q.range * 0.97);
+    this.scene.fog = new THREE.Fog(this.fogColor.clone(), q.range * this.tod.fogNear, q.range * 0.97);
     this.applyShadows(q.shadowMap);
   }
 
@@ -226,9 +255,9 @@ export class RideScene {
     this.renderer.shadowMap.enabled = on;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.sun.castShadow = on;
-    // z cieniami wiecej kontrastu: slabsze swiatlo wypelniajace i mocniejsze slonce, zeby cien byl widoczny, a nie tylko "troche ciemniej"
-    this.hemi.intensity = on ? 1.15 : 1.5;
-    this.sun.intensity = on ? 2.9 : 2.3;
+    const [hemi, sun] = this.lightLevels(on);
+    this.hemi.intensity = hemi;
+    this.sun.intensity = sun;
     this.world.setShadows(on);
     // plama pod rowerem tylko gdy nie ma prawdziwego cienia
     const blob = this.bike.group.getObjectByName("blob");
@@ -241,6 +270,12 @@ export class RideScene {
         else if (m) m.needsUpdate = true;
       });
     }
+  }
+
+  /** Natezenia [wypelniajace, slonce]: bez mapy cieni wiecej wypelnienia i slabsze slonce. */
+  private lightLevels(shadows: boolean): [number, number] {
+    const t = this.tod;
+    return shadows ? [t.hemiIntensity, t.sunIntensity] : [t.hemiIntensity * 1.3, t.sunIntensity * 0.82];
   }
 
   /**
@@ -343,6 +378,7 @@ export class RideScene {
     this.world.update(state.s, wasFirst);
     this.first = false;
     this.world.animate(this.time);
+    this.backdrop.update(state.s, this.time);
     this.pickups.update(state.s, getPickupProgress(state), dt);
 
     // pozycja roweru: droga + odsuniecie, wysokosc z terenu (poza jezdnia inna niz droga)
@@ -434,19 +470,18 @@ export class RideScene {
     // zachmurzenie rosnie od razu z deszczem, wysycha wolniej (kaluze po przejsciu chmury)
     this.wet += (rain - this.wet) * Math.min(1, dt * (rain > this.wet ? 1.5 : 0.35));
     const w = this.wet;
-    this.fogColor.copy(FOG_COLOR_C).lerp(RAIN_FOG, Math.min(1, w * 0.95));
+    this.fogColor.set(this.tod.fog).lerp(RAIN_FOG, Math.min(1, w * 0.95));
     const fog = this.scene.fog as THREE.Fog;
     const range = QUALITY[this.level].range;
     fog.color.copy(this.fogColor);
-    fog.near = range * 0.3 * (1 - 0.55 * w);
+    fog.near = range * this.tod.fogNear * (1 - 0.55 * w);
     fog.far = range * 0.97 * (1 - 0.3 * w);
     this.renderer.setClearColor(this.fogColor, 1);
     this.sky.setWeather(Math.min(1, w * 1.1), this.fogColor);
-    // bazowe natezenia zaleza od cieni (applyShadows): z mapa cieni slonce mocniej, hemisfera slabiej
-    const baseHemi = this.shadowsOn ? 1.15 : 1.5;
-    const baseSun = this.shadowsOn ? 2.9 : 2.3;
-    this.hemi.intensity = baseHemi * (1 - 0.27 * w);
-    this.sun.intensity = baseSun * (1 - 0.6 * w);
+    // bazowe natezenia zaleza od pory dnia i od cieni (applyShadows)
+    const [baseHemi, baseSun] = this.lightLevels(this.shadowsOn);
+    this.hemi.intensity = baseHemi * (1 - 0.1 * w);
+    this.sun.intensity = baseSun * (1 - 0.5 * w);
     const wx = Math.sin(heading) * wind;
     const wz = Math.cos(heading) * wind;
     this.world.setWeather(wx, wz, w);
@@ -492,6 +527,7 @@ export class RideScene {
   dispose() {
     this.disposed = true;
     this.world.dispose();
+    this.backdrop.dispose();
     this.pickups.dispose();
     this.bike.dispose();
     this.sky.dispose();

@@ -4,7 +4,7 @@ import { CHUNK, fieldTile, inWater, planChunk, settlement, type Kind } from "./l
 import { TILE } from "./textures";
 
 const track = createTrack(1990);
-const WATER_KINDS: ReadonlySet<Kind> = new Set<Kind>(["pier", "boat", "fisher", "sailboat", "reeds"]);
+const WATER_KINDS: ReadonlySet<Kind> = new Set<Kind>(["pier", "boat", "fisher", "sailboat", "reeds", "pond"]);
 const ON_ROAD_KINDS: ReadonlySet<Kind> = new Set<Kind>(["zebra"]);
 const chunks = [-1, 0, 1, 2, 3, 6, 7, 10, 12, 17, 22, 35, 47];
 

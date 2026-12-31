@@ -58,7 +58,7 @@ export function buildTufts(track: Track, index: number, s0: number, s1: number, 
         const ss = s + rand();
         const tile = fieldTile(track, ss, l);
         if (!GRASSY.has(tile)) continue;
-        if (inWater(track, ss, Math.abs(l)) && l > 0) continue;
+        if (inWater(track, ss, l)) continue;
         const p = worldPos(track, ss, l);
         const y = groundHeight(track, ss, l);
         emitTuft(b, p.x, y, p.z, ss, l, rand);
@@ -125,7 +125,7 @@ function emitTuft(b: MeshBuilder, x: number, y: number, z: number, s: number, l:
 /** Obiekty, na ktorych miejscu nie sadzimy niczego (polowa obrysu w metrach). */
 const SOLID: Partial<Record<Kind, number>> = {
   house: 7, barn: 9, block: 11, shop: 9, petrol: 12, church: 11, warehouse: 12, sklep: 11, windmill: 6, kiosk: 3, vegstand: 3,
-  busstop: 3, gazebo: 3, tunnel: 4, bed: 2, haystack: 3, bale: 1.5, tractor: 3, shrine: 2, well: 2, windbreak: 2, towel: 2, umbrella: 2,
+  busstop: 3, gazebo: 3, tunnel: 4, bed: 2, haystack: 3, pond: 12, beehive: 1.5, woodpile: 2, stork: 1.5, bale: 1.5, tractor: 3, shrine: 2, well: 2, windbreak: 2, towel: 2, umbrella: 2,
 };
 
 /**
@@ -140,7 +140,7 @@ export function scatterNature(track: Track, index: number, s0: number, s1: numbe
   const solid = items.filter((it) => SOLID[it.k] !== undefined);
   const from = Math.max(s0, 0);
 
-  const free = (s: number, l: number) => !solid.some((it) => Math.hypot(it.s - s, it.l - l) < SOLID[it.k]!) && !(l > 0 && inWater(track, s, l));
+  const free = (s: number, l: number) => !solid.some((it) => Math.hypot(it.s - s, it.l - l) < SOLID[it.k]!) && !inWater(track, s, l);
   const put = (m: string, s: number, l: number, scale: number, tall = 1) => {
     const p = worldPos(track, s, l);
     const item = plant(m, p.x, groundHeight(track, s, l) - 0.04, p.z, rand(), rand(), scale, tall);

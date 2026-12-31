@@ -127,6 +127,66 @@ function duneBump(s: number, lateral: number): number {
   return 1.6 * smooth(0, 0.3, along) * smooth(8, 20, -lateral) * ridge;
 }
 
+// ---------------------------------------------------------------- rzezba i stawy
+
+export interface Pond {
+  s: number;
+  l: number;
+  /** Promien niecki [m]. */
+  r: number;
+}
+
+const POND_CELL = 290;
+const hash1 = (a: number) => {
+  const x = Math.sin(a * 91.7 + 13.1) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/** Staw w komorce trasy o numerze k (albo null): z dala od miast, punktow kontrolnych i duzych wod. */
+export function pondInCell(track: Track, k: number): Pond | null {
+  if (k < 1 || hash1(k) > 0.6) return null;
+  const s = (k + 0.3 + hash1(k + 7) * 0.4) * POND_CELL;
+  if (s > track.length - 40 || urbanWeight(track, s) > 0) return null;
+  for (const cp of track.checkpoints) if (Math.abs(s - cp.s) < (CHECKPOINT_CLEARANCE[cp.id] ?? 40) + 45) return null;
+  for (const w of WATER_BODIES) if (Math.abs(s - w.s) < w.halfLength + 70) return null;
+  const side = hash1(k + 3) < 0.5 ? -1 : 1;
+  return { s, l: side * (16 + hash1(k + 5) * 4), r: 8 + hash1(k + 9) * 3 };
+}
+
+/** Staw, ktorego okolica (promien * k) obejmuje punkt. */
+export function pondAt(track: Track, s: number, lateral: number, k = 1): Pond | null {
+  const p = pondInCell(track, Math.floor(s / POND_CELL));
+  return p && Math.hypot(s - p.s, lateral - p.l) < p.r * k ? p : null;
+}
+
+/** Lustro wody stawu (nieco ponizej drogi). */
+export function pondLevel(track: Track, p: Pond): number {
+  return track.heightAt(p.s) - 0.55;
+}
+
+/**
+ * Falowanie krajobrazu poza pasem przydroznym [m]: pagorki rosnace od drogi i plytkie doliny.
+ * Zero przy jezdni (droga i jej wysokosc w symulacji sie nie zmieniaja), w miescie, na dzialkach
+ * i przy duzych wodach (tam plaza i tafla musza zostac plaskie).
+ */
+export function hillRoll(track: Track, s: number, lateral: number): number {
+  const a = Math.abs(lateral);
+  const hw = track.halfWidthAt(s);
+  const grow = smooth(hw + 8, 46, a);
+  if (grow <= 0) return 0;
+  const side = lateral < 0 ? -1 : 1;
+  let calm = (1 - urbanWeight(track, s)) * smooth(PLOTS_END - 20, PLOTS_END + 120, s);
+  for (const w of WATER_BODIES) {
+    if (w.id === "lake" && side < 0) continue;
+    calm *= smooth(w.halfLength + 20, w.halfLength + 110, Math.abs(s - w.s));
+  }
+  // przy stawie bez wzniesien, inaczej gorka miedzy droga a woda calkiem go zaslaniala
+  const pond = pondInCell(track, Math.floor(s / POND_CELL));
+  if (pond && Math.sign(pond.l) === side) calm *= smooth(pond.r * 1.2, pond.r * 3.5, Math.abs(s - pond.s));
+  const wave = 1.6 + 2.6 * Math.sin(s * 0.0137 + side * 2.1) * Math.sin(s * 0.0061 - side) + 1.3 * Math.sin(s * 0.033 + lateral * 0.05 + side);
+  return Math.max(-1.4, wave) * grow * calm;
+}
+
 /**
  * Wysokosc terenu w (s, lateral). Jezdnia i pobocze maja wysokosc drogi, dalej
  * teren faluje coraz mocniej. Ta sama funkcja daje siatke terenu, pozycje roweru
@@ -148,5 +208,14 @@ export function groundHeight(track: Track, s: number, lateral: number): number {
   // W niecce wodnej szum terenu gasnie: dno ma lezec pod lustrem wody, a nie przebijac przez nie.
   const dip = waterDip(s, lateral);
   const calm = 1 - Math.min(1, dip / 1.2);
-  return y0 + shoulder + ditch + terrainNoise(s, lateral) * 2.6 * t * calm + duneBump(s, lateral) * t - dip;
+  let y = y0 + shoulder + ditch + (terrainNoise(s, lateral) * 2.6 * t + hillRoll(track, s, lateral)) * calm + duneBump(s, lateral) * t - dip;
+  // niecka stawu: teren wyrownany do brzegu, w srodku zaglebiony pod lustro wody
+  const pond = pondAt(track, s, lateral, 2.4);
+  if (pond) {
+    const d = Math.hypot(s - pond.s, lateral - pond.l);
+    const level = pondLevel(track, pond);
+    const bed = level + 0.12 - 0.9 * (1 - smooth(pond.r * 0.45, pond.r, d));
+    y += (bed - y) * (1 - smooth(pond.r, pond.r * 2.4, d));
+  }
+  return y;
 }

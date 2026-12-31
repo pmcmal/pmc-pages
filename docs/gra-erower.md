@@ -144,7 +144,7 @@ Odblokowania poziomów (`economy.TIER_UNLOCKS`): sklep → 1, miasteczko → 2, 
 ## Jazda 3D (render/)
 - three.js, render w pełnej rozdzielczości urządzenia z antyaliasingiem; `devicePixelRatio` ograniczony per poziom jakości (low 1, medium 1.5, high 2, `quality.ts`). Canvas wypełnia hosta (100% x 100%).
   - Styl: gładki mobilny low-poly (jak Alto's Adventure / Mini Motorways w 3D), bez pikselizacji i ditheringu. Płaskie, nasycone kolory, gładkie gradienty.
-  - Światło: ciepłe słońce (Directional) + półkula nieba/ziemi (Hemisphere), mapowanie tonów Khronos Neutral (nie wyszarza kolorów jak ACES), wyjście sRGB. Bez map cieni (koszt na telefonie): rower ma plamę cienia, bryły cieniuje Lambert.
+  - Światło: ciepłe słońce (Directional) + półkula nieba/ziemi (Hemisphere), mapowanie tonów Khronos Neutral (nie wyszarza kolorów jak ACES), wyjście sRGB. Mapa cieni na medium/high; na low rower ma plamę cienia, bryły cieniuje Lambert.
   - Niebo (`sky.ts`): kopuła z gładkim gradientem, poświatą słońca i miękkimi chmurami; kolor horyzontu = kolor mgły, więc dal wtapia się w niebo.
   - Teren ma gładkie normalne (uśrednione w węzłach siatki), jasność kolorów liczona per węzeł; drzewa, skały i budynki zostają fasetkowe (trójkąty bez wspólnych wierzchołków).
 - Świat generowany kawałkami po 200 m wokół gracza (recykling; kawałek -1 to działki za bramą, s < 0, bo kamera na starcie patrzy do tyłu):
@@ -156,6 +156,9 @@ Odblokowania poziomów (`economy.TIER_UNLOCKS`): sklep → 1, miasteczko → 2, 
   - przeszkody z `track.obstaclesBetween`, słupy z przewodami, tablice z nazwą miejscowości.
 - Przyroda z gotowych modeli CC0 (`render/nature.ts`, `public/erower/models/nature/nature.glb`, źródła w `CREDITS.md`): drzewa, krzaki, trawa, kwiaty, kamienie i uprawy rysowane instancingiem (jeden draw call na model), daleko uproszczone wersje drzew (`*_far`), drobnica tylko blisko gracza, zasięgi per jakość. Dosiewanie (kępy przy poboczu, rzędy upraw, linia drzew na horyzoncie): `vegetation.ts` (`scatterNature`). Bez wczytanych modeli świat rysuje dawne bryły proceduralne.
 - Ziemia i droga mają własny materiał (`render/ground.ts`): faktura liczona w shaderze z jednej tekstury szumu (trawa, bruzdy pól, asfalt z koleinami, szuter, droga gruntowa, postrzępione pobocze).
+- **Pory dnia** (`tod.ts`): rano / południe / złota godzina, losowane z chwili startu jazdy (dev: `?tod=morning|noon|evening`). Każda ma własny kierunek słońca, światło, mgłę, niebo (poświata, sztuczne promienie; na low bez promieni) i korektę barw przez `CustomToneMapping` (nasycenie, chłodne cienie, ciepłe światła, bez osobnego przebiegu).
+- **Rzeźba i daleki plan**: `placement.hillRoll` faluje teren dalej niż ok. 8 m od jezdni (droga i symulacja bez zmian), co ok. 290 m bywa staw w niecce. `backdrop.ts` to siatka zakotwiczona w świecie (pagórki, pola, kępy lasu, dalekie domy, kościoły, wiatraki) z mgłą o niższym suficie dla grzbietów (perspektywa powietrzna).
+- **Życie na wsi**: pastwiska z krowami, owcami i końmi (`critters.ts`, modele CC0, skubanie w shaderze), motyle (nie na low), baloty, sady, pasieki, stosy drewna, bocian na słupie, dalsze gospodarstwa (`layout.countryside`). Cień kontaktowy drzew i budynków to przyciemnione węzły siatki terenu.
 - Rower i jeździec z prymitywów (koła, rama, bateria widoczna na ramie, kolor zależny od części).
 - Kamera za rowerem, łagodnie podążająca, przechył z `lean`.
 - **HUD**:
